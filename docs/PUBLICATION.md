@@ -3,8 +3,9 @@
 QuotaTile has a four-icon source build and a fixed-icon Apple silicon download.
 Both use the same Codex client and twelve language resources. The fixed package
 uses Midnight, targets macOS 14.0 or later and has its own preferences and login
-registration. The [1.5.7 (23) candidate checksum](../README.md#download-and-first-opening)
-identifies the locally verified unnotarized ZIP.
+registration. The [1.5.7 (23) checksum and opening instructions](../README.md#download-and-first-opening)
+identify the verified unnotarized ZIP. The [versioned release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7)
+is the link for the ZIP and sidecar when the release is available.
 
 ## Local packages
 
@@ -72,7 +73,7 @@ Keep the [MIT license](../LICENSE) and
 The ad-hoc route uses the fixed arm64 bundle without an Apple Developer
 membership or notarization. Its signature checks code integrity.
 
-For the 1.5.7 (23) comparison build, use a fresh, isolated source folder named
+For 1.5.7 (23), use a fresh, isolated source folder named
 `QuotaTile` with Xcode 27.2 (27B52) and Swift 6.4.2 on Apple silicon. SwiftPM
 uses the source folder name in the translation bundle identifier. The fixed
 builder links `CodexUsage` with `-Xlinker -S` to omit the debug map and its
@@ -88,7 +89,7 @@ The tool checks the release identity, arm64, hardened runtime, absence of
 entitlements, sealed resources and signature. It verifies ZIP extraction
 against the source app and writes `QuotaTile-VERSION-BUILD-arm64-unnotarized.zip`
 and its `.zip.sha256`. Use `--stage local` for a separately named
-`-local.zip` rehearsal. Both stages still need a native first-opening check.
+`-local.zip` rehearsal. Verify native first opening for each new distribution ZIP.
 
 Follow the [reader’s checksum and opening instructions](../README.md#download-and-first-opening).
 Use the app-specific **Open Anyway** flow only after the checksum passes, for a
@@ -125,7 +126,7 @@ and machine-local metadata is omitted. Unknown files, links and quarantine on
 build inputs fail validation. A real Developer ID or notarized package needs
 separate verification.
 
-## Release-candidate acceptance plan
+## Release verification
 
 Compare the exact binary and checksum with the tested source before an actual
 download. Keep usage and account data out of recorded evidence.
@@ -143,18 +144,25 @@ unavailable app-specific exception, an ambiguous process or an unexpected
 change to the installed app or login association. Keep system-wide security
 settings in place.
 
-On one Apple silicon Mac running macOS 27.2.1, the 1.5.7 (23) ZIP passed local
-package checks. A locally extracted, unquarantined copy showed fresh usage at
-startup. A follow-up check matched the single window’s local reset date and
-minute and the whole-number credits against a separate Codex reading. The
-four-icon app’s enabled login path stayed in place and the fixed copy had no
-enabled login item. Fractional credits and additional clock formats have
-synthetic coverage.
+On one Apple silicon Mac running macOS 27.2.1, both GitHub download assets
+matched the reviewed 1.5.7 (23) ZIP and checksum. The extracted app retained
+quarantine, opened from Finder under App Translocation and showed fresh usage.
+The Mac had previously approved 1.5.6 (22) under the same app identifier, so
+this does not establish first-ever approval for 1.5.7. The earlier 1.5.6
+approval and follow-up are separate. Its first Codex check returned `-32603`
+without a fresh reading, and a later launch read fresh usage automatically.
 
-Downloaded first opening was last exercised with 1.5.6 (22) on the same Mac.
-Gatekeeper blocked normal opening. After the user approved that copy, the
-first Codex check returned `-32603` with no fresh reading. Its cause remains
-unknown. A later launch read fresh usage automatically without a new approval.
-Downloaded first opening for 1.5.7, installation, updates, startup at the next
-login, other Macs and macOS versions, and physical Touch Bar use remain
-unverified.
+The shared Quit button passed idle and in-flight refresh tests in QuotaTile’s
+persistent usage window. The app reopened with fresh usage after both exits.
+Direct Quit interaction in the menu popover remains unverified. In these tests,
+the four-icon app’s enabled startup path stayed in place and the fixed copy
+acquired no login item.
+
+A separate local 1.5.7 comparison matched the usage window’s reset date and
+minute and its whole-number credits against a separate Codex reading.
+Fractional credits and additional clock formats have synthetic coverage.
+
+Installation, updates, startup at the next login, other Macs or macOS
+versions, and physical Touch Bar use remain unverified. After authorized
+publication, check that the versioned release link resolves with both expected
+assets and that the downloaded ZIP passes its sidecar check.

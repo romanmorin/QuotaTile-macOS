@@ -20,12 +20,15 @@ Account metadata is read before and after usage; transient comparison includes e
 
 ## Reporting and maintenance
 
-Keep vulnerability details confidential. Include the affected version, macOS
-version and architecture, and a synthetic reproduction if available. Share only
-sanitized diagnostics. Keep credentials, personal paths and raw app-server
-responses out of reports. The [README](README.md#compatibility-and-test-scope)
-describes the tested environments. Changes to network access, authentication
-handling or account mutations require a separate security review.
+Use [GitHub Issues](https://github.com/romanmorin/QuotaTile-macOS/issues) for
+ordinary bug reports. Issues are public once the repository is public. Include
+the app version, macOS version and architecture with a minimal, redacted
+example. Keep vulnerability details, credentials, personal paths, account data,
+raw logs or responses and unreviewed screenshots out of Issues. Review any
+diagnostic excerpt before sharing it. This project lists no private reporting
+channel. The [README](README.md#compatibility-and-test-scope) describes the
+tested environments. Changes to network access, authentication handling or
+account mutations require a separate security review.
 
 ## Touch Bar presentation boundary
 

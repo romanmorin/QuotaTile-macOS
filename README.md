@@ -6,7 +6,7 @@
 
 <p align="center">Apple silicon · macOS 14.0 minimum · <a href="#codex-installation">Signed-in Codex installation</a></p>
 
-<p align="center"><strong><a href="#download-and-first-opening">Download</a></strong> · <a href="#build-from-source">Build from source</a></p>
+<p align="center"><strong><a href="https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7">Download 1.5.7</a></strong> · <a href="#download-and-first-opening">Verify and open</a> · <a href="#privacy-and-permissions">Privacy</a> · <a href="#build-from-source">Build from source</a></p>
 
 <p align="center"><a href="docs/images/usage-dark-1.5.7.png"><img src="docs/images/usage-dark-1.5.7.png" width="520" alt="QuotaTile’s menu-bar item and dark popover with sample percentages, reset times and credits"></a></p>
 
@@ -23,7 +23,9 @@ QuotaTile is an independent macOS app with no affiliation with or endorsement fr
 
 ## Download and first opening
 
-Look for `QuotaTile-1.5.7-23-arm64-unnotarized.zip` and its matching `.zip.sha256` file in the release’s **Assets**. The download requires Apple silicon and macOS 14.0 or later. It uses the fixed Midnight icon and is unnotarized, so macOS may ask you to approve it on first opening.
+Get `QuotaTile-1.5.7-23-arm64-unnotarized.zip` and its matching `.zip.sha256` file from **Assets** on the [1.5.7 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7) when the release is available. The download requires Apple silicon and macOS 14.0 or later. It uses the fixed Midnight icon and is unnotarized, so macOS may ask you to approve it on first opening.
+
+QuotaTile checks usage automatically as soon as it opens, before you open Settings. If it finds a supported Codex installation, Codex uses its existing sign-in to contact OpenAI. [Read about privacy and permissions before opening](#privacy-and-permissions).
 
 The ZIP’s expected SHA-256 is `7a53848613b6ce15188961f7ea9bae4048c4d5521164e6e0550b05a970a015d0`.
 
@@ -67,11 +69,15 @@ The nested `CodexCLI.app` must pass OpenAI signature and location checks.
 
 **System** follows your Mac’s preferred supported language. The picker also offers Deutsch, English (US), Español, Français, Italiano, Português, Türkçe, Русский, Українська, 한국어, 日本語 and 简体中文.
 
-## Privacy
+## Privacy and permissions
 
-QuotaTile reads usage through the official local Codex process. Codex handles authentication and connects to OpenAI using its existing sign-in. QuotaTile keeps preferences on your Mac and usage snapshots in memory. It does not read tokens or browser storage, send telemetry, or check for updates.
+QuotaTile keeps preferences on your Mac and usage snapshots in memory. It does not read tokens or browser storage, send telemetry, or check for updates. Refresh after switching accounts.
 
-Refresh after switching accounts. **About → Copy Diagnostics** copies a sanitized summary to your clipboard. Review it before sharing and keep credentials and raw account responses private. [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+QuotaTile requests no Accessibility, Input Monitoring, Screen Recording or Full Disk Access. **Launch at Login** is optional. On supported hardware the Touch Bar display and automatic presentation are on by default. QuotaTile receives foreground app identity and app and session events locally while running, even if you turn presentation off. It does not record app history, screen content or input. [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+
+## Support
+
+Use [GitHub Issues](https://github.com/romanmorin/QuotaTile-macOS/issues) for ordinary support. Issues are public once the repository is public. Share only a minimal, redacted example. Review **About → Copy Diagnostics** before sharing any excerpt. Keep private details, account data, sensitive reports, raw logs and unreviewed screenshots out of Issues. [Reporting guidance](SECURITY.md#reporting-and-maintenance)
 
 ## Uninstall
 
@@ -79,9 +85,9 @@ If you enabled **Launch at Login**, turn it off in that copy’s Settings. Choos
 
 ## Compatibility and test scope
 
-A local copy of 1.5.7 (23) opened on one Apple silicon Mac running macOS 27.2.1 and read fresh Codex usage at startup. A separate Codex reading matched its whole-number credits and the displayed date and minute of its reset. Fractional credit formatting and additional clock formats were checked with synthetic data.
+A quarantined 1.5.7 (23) copy downloaded from GitHub opened and showed fresh usage on one Apple silicon Mac running macOS 27.2.1. That Mac had already approved 1.5.6 under the same app identifier. First-ever approval for 1.5.7 remains unverified. A separate local comparison matched whole-number credits and the displayed reset date and minute. Fractional credit formatting and additional clock formats were checked with synthetic data.
 
-Downloaded first opening was last exercised with 1.5.6 (22). For 1.5.7, opening a downloaded copy, installation, upgrades, startup at the next login, other Macs or macOS versions, and a physical Touch Bar remain unverified. [Distribution test scope](docs/PUBLICATION.md#release-candidate-acceptance-plan)
+Installation, upgrades, startup at the next login, other Macs or macOS versions, and a physical Touch Bar remain unverified. [Distribution test scope](docs/PUBLICATION.md#release-verification)
 
 ## Touch Bar and other limits
 
