@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>CodexUsage</string>
+<key>CFBundleIdentifier</key><string>local.personal.CodexUsage</string>
+<key>CFBundleName</key><string>QuotaTile</string>
+<key>CFBundleDisplayName</key><string>QuotaTile</string>
+<key>CFBundleIconFile</key><string>TwinHorizonMidnight</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.5.7</string>
+<key>CFBundleVersion</key><string>23</string>
+<key>CFBundleDevelopmentRegion</key><string>en-US</string>
+<key>CFBundleLocalizations</key><array>
+<string>en-US</string><string>de</string><string>ru</string>
+<string>uk</string><string>es</string><string>it</string>
+<string>fr</string><string>tr</string><string>pt-BR</string>
+<string>zh-Hans</string><string>ja</string><string>ko</string>
+</array>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>

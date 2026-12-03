@@ -1,0 +1,1 @@
+{"rateLimits": {"limitId": "codex", "primary": {"usedPercent": 99}}, "rateLimitsByLimitId": {"future": {"limitName": "New allowance", "primary": {"usedPercent": 2}}, "codex": {"primary": {"usedPercent": 3}, "secondary": null}}}
