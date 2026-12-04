@@ -2,13 +2,17 @@
 
 ## Before opening
 
-QuotaTile automatically attempts a usage refresh at launch, before you open Settings. If it finds a supported installation, it starts the official local Codex process and communicates with it over stdin/stdout. Codex contacts OpenAI for account and usage information using its existing sign-in. Codex manages its own authentication storage, network requests and local state. QuotaTile has no direct HTTP client, asks for no API key and does not read tokens, browser data or another app’s Keychain credentials.
+QuotaTile checks usage automatically at launch, before you open Settings. If it finds a supported Codex installation, it starts the local Codex process. Codex uses your existing sign-in to contact OpenAI for account and usage information.
+
+QuotaTile sends its client identifier (`personal_codex_usage`), display name (QuotaTile) and version to the local Codex process. Codex may include client information in requests to OpenAI. See [OpenAI’s app-server documentation](https://developers.openai.com/codex/app-server/).
+
+Codex manages its own authentication, network requests and local state. QuotaTile communicates with Codex through local input and output streams. It has no direct HTTP client, asks for no API key and does not read tokens, browser data or another app’s Keychain credentials. The maintainer receives no usage reports from the app.
 
 ## What stays on the Mac
 
 Account type, plan, quota buckets, credits and reset times stay in memory and clear on failed verification or expiry. Last-check and measurement timestamps and verified local executable and version metadata stay in memory after invalidation. The account response can contain an email address. QuotaTile compares it in memory before and after the usage read to detect an account change, then discards it. It does not display, log, save or copy the address or an identity hash. Account identifiers and banners are ignored. QuotaTile writes no usage history. Refresh interval, icon visibility, app language, app and menu appearance and Touch Bar choices are stored in the local preferences domain.
 
-There is no telemetry, analytics, remote logging or crash-reporting SDK. Child stderr is discarded and its analytics/OTel export settings are explicitly disabled. macOS may independently generate system diagnostics; this app adds no reporting service.
+QuotaTile has no telemetry, analytics, remote logging or crash-reporting SDK. It discards the Codex process’s error stream and requests that Codex disable analytics and telemetry exports. macOS may generate its own system diagnostics.
 
 ## Optional features and permissions
 
@@ -18,11 +22,37 @@ On supported hardware, the Touch Bar display and automatic presentation are on b
 
 ## Diagnostics and support
 
-QuotaTile holds up to twelve refresh events in memory with fixed outcomes and local timestamps. **About → Copy Diagnostics** places the app and OS versions, a strictly validated Codex version, last-check and measurement timestamps, a fixed local error and a bounded refresh summary on the system clipboard. It excludes personal and executable paths, account and plan data, quota values, balances, credentials and raw responses. Copying does not fetch usage or send anything. Other apps with clipboard access can read what you copy.
+QuotaTile holds up to twelve refresh events in memory with fixed outcomes and local timestamps. **Settings → About → Copy Diagnostics** places the app and OS versions, a strictly validated Codex version, last-check and measurement timestamps, a fixed local error and a bounded refresh summary on the system clipboard. It excludes personal and executable paths, account and plan data, quota values, balances, credentials and raw responses. Copying does not fetch usage or send anything. Other apps with clipboard access can read what you copy.
 
-Use [GitHub Issues](https://github.com/romanmorin/QuotaTile-macOS/issues) for ordinary support. Issues are public once the repository is public. Review any diagnostic excerpt and share only a minimal, redacted example. Keep private details, sensitive reports, account data, raw logs and unreviewed screenshots out of Issues. [Reporting guidance](SECURITY.md#reporting-and-maintenance)
+The optional developer self-test queries the real account through Codex. It prints selected protocol and usage information to the terminal. Those details are separate from **Copy Diagnostics**.
 
-The developer-only self-test uses the real account through Codex and prints allowlisted protocol and usage metadata to the invoking terminal. It is separate from the support export.
+## GitHub Issues
+
+Use [GitHub Issues](https://github.com/romanmorin/QuotaTile-macOS/issues) for ordinary questions and bugs. Public reports can show your GitHub name, timestamps, text and attachments. Use a short example with made-up data. Keep passwords, account details, balances, local paths, raw logs and private screenshots out of public reports.
+
+### Privacy requests
+
+Roman Morin maintains QuotaTile and is responsible for handling project support and privacy requests. For questions about your personal data, email [quotatile.privacy@icloud.com](mailto:quotatile.privacy@icloud.com). Include an issue link or number when it helps locate the information. An address you can receive replies at and a short description are enough to start. Keep identity documents and the sensitive information itself out of the initial message. For vulnerabilities, see the [security reporting guidance](SECURITY.md#reporting-and-maintenance).
+
+### How support information is used
+
+I use issue text, GitHub names, dates, attachments and information you send by email to answer questions, investigate bugs and document fixes. Posting or emailing is optional. I need enough information to understand the request and a way to reply.
+
+For ordinary support covered by the GDPR, I rely on my legitimate interests in supporting and maintaining QuotaTile under Article 6(1)(f). I handle data protection requests under Article 6(1)(c) where the law requires me to act.
+
+GitHub hosts the public discussion and can send subscribers copies. Apple provides iCloud Mail for private correspondence. I keep private requests out of public issues. GitHub and Apple describe processing outside the European Economic Area and the safeguards they use, including standard contractual clauses for relevant transfers. Their privacy statements explain where to learn more about those safeguards. [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#international-data-transfers) · [Apple privacy policy](https://www.apple.com/legal/privacy/en-ww/)
+
+### Retention and removal
+
+I keep technical discussions while they help maintain QuotaTile. Closing an issue leaves the discussion visible. When I learn of unnecessary personal details, I remove them from material I can edit, including earlier comment revisions where possible. Notifications and other people’s copies can persist. [GitHub’s guidance on comment history](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)
+
+I delete private correspondence and attachments once the request is resolved and follow-up is complete. If a legal duty or a specific legal claim requires a record, I keep the information needed for as long as that reason applies.
+
+### Your rights
+
+Where the GDPR applies, you can ask for access, correction, erasure or restriction of processing. You can also complain to a data protection authority. [European Data Protection Board guidance](https://www.edpb.europa.eu/topics/key-gdpr-concepts/data-subject-rights_en)
+
+**Right to object.** You can object to processing based on legitimate interests for reasons relating to your particular situation. Use the privacy email above.
 
 ## Four-icon source build
 
@@ -30,4 +60,6 @@ The optional four-icon source build uses a local helper for icon changes. It rea
 
 ## Removing QuotaTile
 
-Disable **Launch at Login** in Settings if you enabled it, then quit and remove the app. Preferences remain in the local app domain unless you separately remove them. The fixed-icon package leaves an empty per-user startup lock at `~/Library/Application Support/local.personal.CodexUsage.fixed-icon.lock`. You can remove it after all fixed-icon copies have quit. It holds no account data. QuotaTile has no updater, cloud sync or usage database.
+Turn off **Launch at Login** in Settings if you enabled it. Quit with the power button in the menu bar panel and move the app to the Trash. Your preferences stay on the Mac unless you remove them separately.
+
+The fixed-icon package leaves an empty per-user startup lock at `~/Library/Application Support/local.personal.CodexUsage.fixed-icon.lock`. You can remove it after all fixed-icon copies have quit. It holds no account data. QuotaTile has no updater, cloud sync or usage database.

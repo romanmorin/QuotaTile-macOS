@@ -20,15 +20,11 @@ Account metadata is read before and after usage; transient comparison includes e
 
 ## Reporting and maintenance
 
-Use [GitHub Issues](https://github.com/romanmorin/QuotaTile-macOS/issues) for
-ordinary bug reports. Issues are public once the repository is public. Include
-the app version, macOS version and architecture with a minimal, redacted
-example. Keep vulnerability details, credentials, personal paths, account data,
-raw logs or responses and unreviewed screenshots out of Issues. Review any
-diagnostic excerpt before sharing it. This project lists no private reporting
-channel. The [README](README.md#compatibility-and-test-scope) describes the
-tested environments. Changes to network access, authentication handling or
-account mutations require a separate security review.
+For ordinary bugs and questions, use [GitHub Issues](https://github.com/romanmorin/QuotaTile-macOS/issues). Include the app version and a short example with made-up data. If relevant, include your macOS version and Mac architecture. Treat the report as public. Check any diagnostic excerpt before sharing it. Omit account data, credentials, private paths, raw logs and unreviewed screenshots. See [how reports are handled](PRIVACY.md#github-issues).
+
+For **sensitive security concerns**, check the repository’s [security advisories](https://github.com/romanmorin/QuotaTile-macOS/security/advisories). If GitHub shows **Report a vulnerability**, use that private form. If the button is missing, keep the details private. Never post them in an issue, pull request or discussion. [GitHub’s guide to private reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately)
+
+The [README](README.md#compatibility-and-test-scope) describes the tested environments. Changes to network access, authentication handling or account mutations require a separate security review.
 
 ## Touch Bar presentation boundary
 

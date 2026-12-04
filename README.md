@@ -4,7 +4,7 @@
 
 <p align="center"><strong>See how much Codex usage you have left, right from your Mac’s menu bar.</strong></p>
 
-<p align="center">Apple silicon · macOS 14.0 minimum · <a href="#codex-installation">Signed-in Codex installation</a></p>
+<p align="center">Apple silicon · macOS 14 or later · <a href="#codex-installation">Signed-in Codex installation</a></p>
 
 <p align="center"><strong><a href="https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7">Download 1.5.7</a></strong> · <a href="#download-and-first-opening">Verify and open</a> · <a href="#privacy-and-permissions">Privacy</a> · <a href="#build-from-source">Build from source</a></p>
 
@@ -15,7 +15,7 @@
 ## At a glance
 
 - See remaining usage, reset times and credits reported by Codex. Times follow your Mac’s clock format and time zone. Missing values stay unknown.
-- Refresh on startup, every 1, 5, 15 or 30 minutes, or on demand.
+- QuotaTile checks on launch and refreshes every 1, 5, 15 or 30 minutes. You can also refresh manually.
 - Choose System, Light or Dark appearance and adjust the menu-bar symbol, size and colors.
 - On supported hardware, the optional legacy Touch Bar shares the same reading.
 
@@ -23,25 +23,37 @@ QuotaTile is an independent macOS app with no affiliation with or endorsement fr
 
 ## Download and first opening
 
-Get `QuotaTile-1.5.7-23-arm64-unnotarized.zip` and its matching `.zip.sha256` file from **Assets** on the [1.5.7 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7) when the release is available. The download requires Apple silicon and macOS 14.0 or later. It uses the fixed Midnight icon and is unnotarized, so macOS may ask you to approve it on first opening.
+The download uses the Midnight icon. It requires an Apple silicon Mac running macOS 14 or later and a supported, signed-in [Codex installation](#codex-installation). Apple has not notarized this build.
 
-QuotaTile checks usage automatically as soon as it opens, before you open Settings. If it finds a supported Codex installation, Codex uses its existing sign-in to contact OpenAI. [Read about privacy and permissions before opening](#privacy-and-permissions).
+**QuotaTile checks usage as soon as it opens.** If it finds Codex, it starts the local Codex process, which uses your existing sign-in to contact OpenAI. [Privacy and permissions](#privacy-and-permissions)
 
-The ZIP’s expected SHA-256 is `7a53848613b6ce15188961f7ea9bae4048c4d5521164e6e0550b05a970a015d0`.
-
-1. Keep both files in the same folder. In Terminal, change to that folder (`cd ~/Downloads` if you saved both in Downloads) and run this check.
+1. On the [1.5.7 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7), find **Assets**. Save both files below in the same folder.
+   - `QuotaTile-1.5.7-23-arm64-unnotarized.zip`
+   - `QuotaTile-1.5.7-23-arm64-unnotarized.zip.sha256`
+2. In Terminal, change to that folder (for example, `cd ~/Downloads`). Run this command to verify the ZIP.
 
    ```sh
    shasum -a 256 -c QuotaTile-1.5.7-23-arm64-unnotarized.zip.sha256
    ```
 
-   Continue only if the ZIP reports `OK`.
-2. Extract the ZIP in Finder. Move `QuotaTile.app` to a stable location in Applications and open it from there. If Finder offers to replace an existing app, cancel and use a separate Applications subfolder. QuotaTile opens in the menu bar.
-3. If macOS warns that Apple could not verify QuotaTile is free of malware, proceed only if you trust the source, the checksum reported `OK`, and you choose to open the app. In **System Settings → Privacy & Security**, scroll to **Security** and select **Open Anyway** for QuotaTile if offered. Use Touch ID or authenticate as a Mac administrator if prompted, then confirm **Open**. macOS saves an exception for that app.
+   Continue only if the ZIP reports `OK`. The expected SHA-256 is `7a53848613b6ce15188961f7ea9bae4048c4d5521164e6e0550b05a970a015d0`.
+3. Double-click the ZIP in Finder. Move `QuotaTile.app` to Applications. **If Finder asks to replace an app, cancel and [check which copy you have](#if-you-already-have-quotatile) first.** Open QuotaTile from Applications. If macOS blocks it, see [the first-opening guidance](#if-macos-asks-for-approval).
+4. Click the icon or percentage in the menu bar to see usage. The gear opens Settings and the power button quits QuotaTile.
 
-Stop if the checksum fails, **Open Anyway** is unavailable, or the alert says QuotaTile is damaged, contains malware, or will harm your Mac. [Apple’s first-opening instructions](https://support.apple.com/en-us/102445)
+### If macOS asks for approval
 
-Keep one working copy of the fixed release. Opening Settings in another copy with the same app identifier can redirect the **Launch at Login** registration. The four-icon source build has separate preferences and a separate login item. [Package details](docs/PUBLICATION.md#local-packages)
+If macOS says Apple **could not verify** QuotaTile is free of malware, read [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust the source, the checksum passed and you choose to proceed, look for **Open Anyway** beside QuotaTile in **System Settings → Privacy & Security**. Check the app name before confirming. macOS remembers this exception.
+
+**Stop** if the checksum fails, macOS blocks the app without offering that option, or the alert says the app is damaged, contains malware or will damage your computer.
+
+### If you already have QuotaTile
+
+Keep one working copy of the fixed-icon download. Opening Settings in a second copy can change which copy macOS starts at login.
+
+- If you are **updating an earlier fixed-icon release**, quit the old copy, keep a backup and replace the app in its usual location. Reopen it and check your settings. Manual upgrades remain untested.
+- If the existing app has an icon picker or you are unsure which edition you have, leave it in place. [Compare the builds](docs/PUBLICATION.md#choosing-a-location-or-updating) before proceeding.
+
+QuotaTile has no automatic updater. For release notifications, use **Watch → Custom → Releases** on the [GitHub project](https://github.com/romanmorin/QuotaTile-macOS).
 
 ### Codex installation
 
@@ -53,7 +65,7 @@ To read usage, sign in to a supported official Codex installation on the same Ma
 - `/opt/homebrew/bin/codex`
 - `/usr/local/bin/codex`
 
-The nested `CodexCLI.app` must pass OpenAI signature and location checks.
+The executable must resolve inside `/Applications`, `/opt/homebrew` or `/usr/local`. For the nested `CodexCLI.app`, QuotaTile also checks the signatures and locations of the helper and its parent ChatGPT app.
 
 ## Appearance and Settings
 
@@ -77,17 +89,19 @@ QuotaTile requests no Accessibility, Input Monitoring, Screen Recording or Full 
 
 ## Support
 
-Use [GitHub Issues](https://github.com/romanmorin/QuotaTile-macOS/issues) for ordinary support. Issues are public once the repository is public. Share only a minimal, redacted example. Review **About → Copy Diagnostics** before sharing any excerpt. Keep private details, account data, sensitive reports, raw logs and unreviewed screenshots out of Issues. [Reporting guidance](SECURITY.md#reporting-and-maintenance)
+Use [GitHub Issues](https://github.com/romanmorin/QuotaTile-macOS/issues) for ordinary questions and bugs. Treat everything you post there as public. Include your app version and a short example with made-up data. Review any text from **Settings → About → Copy Diagnostics** before sharing it. Leave out account details, private paths, raw logs and sensitive screenshots.
+
+See [how reports are handled](PRIVACY.md#github-issues) and [how to report a security concern](SECURITY.md#reporting-and-maintenance).
 
 ## Uninstall
 
-If you enabled **Launch at Login**, turn it off in that copy’s Settings. Choose **Quit** from the QuotaTile menu, then move that copy of `QuotaTile.app` to Trash. Your local settings remain on the Mac.
+If you enabled **Launch at Login**, turn it off in that copy’s Settings. Click QuotaTile in the menu bar, use the power button to quit, then move that copy of `QuotaTile.app` to the Trash. [Local settings and cleanup](PRIVACY.md#removing-quotatile)
 
 ## Compatibility and test scope
 
-A quarantined 1.5.7 (23) copy downloaded from GitHub opened and showed fresh usage on one Apple silicon Mac running macOS 27.2.1. That Mac had already approved 1.5.6 under the same app identifier. First-ever approval for 1.5.7 remains unverified. A separate local comparison matched whole-number credits and the displayed reset date and minute. Fractional credit formatting and additional clock formats were checked with synthetic data.
+On one Apple silicon Mac running macOS 27, the GitHub download showed fresh usage. One click on the power button closed the idle app, and it reopened normally. The Mac had already approved an earlier version.
 
-Installation, upgrades, startup at the next login, other Macs or macOS versions, and a physical Touch Bar remain unverified. [Distribution test scope](docs/PUBLICATION.md#release-verification)
+First opening without prior approval, installation in Applications, upgrades, startup at the next login, other systems and physical Touch Bar use remain untested. [Full test details](docs/PUBLICATION.md#release-verification)
 
 ## Touch Bar and other limits
 
@@ -102,7 +116,7 @@ Building the native controls requires **Xcode 26+**, a **macOS 26+ SDK** and **S
 
 ### Build and check source
 
-From a reviewed checkout or extracted source archive:
+Run these commands from a reviewed checkout or extracted source archive.
 
 ```sh
 swift build
@@ -114,4 +128,4 @@ Tests use synthetic data and isolated preferences. The app has no Python or thir
 
 ## License and attribution
 
-The standard [MIT License](LICENSE) covers project-owned source, tooling, tests, documentation and artwork. Preserve the exact upstream MIT attribution in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). [Artwork provenance](Resources/AppIcons/README.md) is recorded separately; third-party trademarks and platform assets retain their own terms.
+The standard [MIT License](LICENSE) covers project-owned source, tooling, tests, documentation and artwork. Preserve the exact upstream MIT attribution in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). [Artwork provenance](Resources/AppIcons/README.md) is recorded separately. Third-party trademarks and platform assets retain their own terms.
