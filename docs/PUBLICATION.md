@@ -163,18 +163,32 @@ settings in place.
 
 ### What was checked for 1.5.8 (24)
 
-On one Apple silicon Mac running macOS 27.3, the locally extracted ZIP
-matched the fixed Midnight build, including the executable, resources,
-file modes and ad hoc signature. The usage window showed a fresh measurement,
-an account check, local reset times and an available reset count. The shorter
-footer and the version and links in Settings → About were present. The
-process exited after Quit. The existing login item kept its original path.
+The fixed Midnight build was tested on one Apple silicon Mac running macOS 27.3.
 
-No credit balance or restriction appeared in that session. Synthetic tests
-covered those states. The documentation images use native views with
-sample data and simulated services. The live check did not independently
-compare values with the server or test the menu popover, downloaded opening,
-installation, upgrades, startup at login, other Macs or physical Touch Bar use.
+- **Local build.** The extracted ZIP matched the executable, resources,
+  file modes and ad hoc signature of the build. The usage window showed
+  fresh usage, an account check, local reset times and an available reset
+  count. The shorter footer and the version and links in Settings → About
+  were present. The process exited after Quit.
+- **GitHub download.** The ZIP and checksum file matched the tested
+  originals byte for byte. The extracted app retained quarantine.
+  Gatekeeper initially blocked it. The app ran after the user approved it.
+- **Reopening.** Without a manual refresh, the usage window showed fresh
+  usage and current measurement and account check times. A manual check
+  confirmed the reading and both times in the menu popover. The display
+  did not identify which request succeeded.
+- **Quit and startup.** A normal macOS Quit request directed to the
+  downloaded copy closed it. Process exit was verified. This check did
+  not exercise the popover’s power button. The installed app kept running
+  with its settings and login item unchanged.
+- **Sample data.** The local session showed no credit balance or restriction.
+  Synthetic tests covered both. The screenshots use native views with
+  sample data and simulated services.
+
+An earlier version with the same app identifier had already been approved
+on this Mac. First opening without prior approval, installation in Applications,
+upgrades, startup at the next login, other Macs and physical Touch Bar use
+remain untested. Usage values were not independently compared with the server.
 
 ### What was checked for 1.5.7 (23)
 

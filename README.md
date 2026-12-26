@@ -101,9 +101,13 @@ If you enabled **Launch at Login**, turn it off in that copy’s Settings. Click
 
 ## Compatibility and test scope
 
-On one Apple silicon Mac running macOS 27.3, the locally extracted **1.5.8** app showed fresh verified usage, reset times and an available reset count. Tests with sample data covered credit balances and restrictions.
+On one Apple silicon Mac running macOS 27.3, the **1.5.8** ZIP and checksum file from GitHub matched the tested originals. Gatekeeper initially blocked the quarantined app. It ran after the user approved it.
 
-The GitHub download and reopen test covered **1.5.7** on a Mac that had already approved an earlier version. Opening a downloaded 1.5.8, first opening without prior approval, installation in Applications, upgrades, next-login startup, other Macs and physical Touch Bar use remain untested. [Full test details](docs/PUBLICATION.md#release-verification)
+When the app reopened, the usage window showed a fresh reading without a manual refresh. Both **Usage** and **Verified** times were current. A manual check confirmed the reading and both times in the menu popover. The downloaded copy quit normally. The installed app and its login item stayed unchanged.
+
+A separate local test showed reset times and an available reset count. Tests with sample data covered credits and restrictions.
+
+An earlier version had already been approved on this Mac. First opening without prior approval, installation in Applications, upgrades, startup at the next login, other Macs and physical Touch Bar use remain untested. [Test details for 1.5.8 and 1.5.7](docs/PUBLICATION.md#release-verification)
 
 ## Touch Bar and other limits
 
