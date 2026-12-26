@@ -148,11 +148,15 @@ class SourceReleaseTests(unittest.TestCase):
     def test_public_tree_omits_only_workflow_and_superseded_images(self):
         workflow = ".github/workflows/ci.yml"
         retired = {"docs/images/settings-light.png", "docs/images/settings-fixed-en.png",
-                   "docs/images/usage-dark.png", "docs/images/usage-light.png"}
-        current = "docs/images/usage-dark-1.5.7.png"
+                   "docs/images/usage-dark.png", "docs/images/usage-light.png",
+                   "docs/images/settings-fixed-en-1.5.7.png", "docs/images/usage-dark-1.5.7.png",
+                   "docs/images/usage-light-1.5.7.png"}
+        current = {"docs/images/settings-fixed-en-1.5.8.png", "docs/images/usage-dark-1.5.8.png",
+                   "docs/images/usage-light-1.5.8.png"}
+        self.assertEqual(EXPORT.DOCUMENTATION_IMAGES.keys() - EXPORT.PUBLIC_TREE_OMISSIONS, current)
         image = b"\x89PNG\r\n\x1a\nsynthetic image"
         inputs = {workflow: b"name: Synthetic\n", "docs/PUBLICATION.md": b"# Packaging\n",
-                  **dict.fromkeys(retired | {current}, image)}
+                  **dict.fromkeys(retired | current, image)}
         for name, data in inputs.items():
             path = self.repo / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -161,7 +165,7 @@ class SourceReleaseTests(unittest.TestCase):
         self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                  "commit", "-qm", "Synthetic archived source")
         image_hash = hashlib.sha256(image).hexdigest()
-        with patch.dict(EXPORT.DOCUMENTATION_IMAGES, dict.fromkeys(retired | {current}, image_hash)):
+        with patch.dict(EXPORT.DOCUMENTATION_IMAGES, dict.fromkeys(retired | current, image_hash)):
             private_files, _ = self.candidate()
             self.assertEqual(private_files[workflow][1], inputs[workflow])
             self.assertTrue(retired.issubset(EXPORT.verify(self.archive())[0]))
@@ -172,7 +176,8 @@ class SourceReleaseTests(unittest.TestCase):
             public_files, _ = EXPORT.verify(output)
             self.assertEqual(public_files, {name: data for name, data in private_files.items()
                                             if name not in retired | {workflow}})
-            self.assertEqual(public_files[current][1], image)
+            for name in current:
+                self.assertEqual(public_files[name][1], image)
 
     def test_tracked_private_file_is_a_refusal_not_silent_omission(self):
         for name in ["artifacts/qa/data.json", "Sources/credentials.json", "Resources/private/key.pem", "Resources/capture.png",

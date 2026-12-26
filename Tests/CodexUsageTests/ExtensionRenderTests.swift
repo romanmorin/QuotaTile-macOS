@@ -6,7 +6,7 @@ import CodexCore
 @MainActor final class ExtensionRenderTests: XCTestCase {
     func testAllLanguagesBothAppearancesAndInvalidation() async throws {
         let gate = FetchGate(); let clock = UsageStoreTests.Clock()
-        let store = try isolatedUsageStore(gate, testCase: self, now: { clock.date })
+        let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
         let presenter = FakeTouchBarPresenter()
         let controller = UsageTouchBarController(store: store, presenter: presenter, observeWorkspace: false)
         let suite = "CodexUsage.SettingsRenderTests." + UUID().uuidString
@@ -17,7 +17,7 @@ import CodexCore
         let login = LoginItemController(service: FakeLoginService())
         defer { controller.shutdown(); store.shutdown() }
         store.refresh(); await gate.waitForStart()
-        let value = try UsageStoreTests().snapshot(plan: "A future plan with long metadata", fetchedAt: clock.date,
+        let value = try UsageStoreTests().snapshot(plan: "A future plan with long metadata", clock: clock,
             usageJSON: #"{"rateLimits":{"primary":{"usedPercent":17,"windowDurationMins":300,"resetsAt":1800000000},"secondary":{"usedPercent":42,"windowDurationMins":10080,"resetsAt":1800500000},"credits":{"hasCredits":true,"balance":"sample 12.34"}},"rateLimitResetCredits":{"availableCount":3}}"#)
         await gate.finish(.success(value)); await store.waitForRefresh()
         for language in AppLanguage.allCases.filter({ $0 != .system }) {
@@ -25,9 +25,15 @@ import CodexCore
             for scheme in [ColorScheme.light, .dark] {
                 let suffix = "\(language.rawValue)-\(scheme)"
                 try render(UsageView(store: store, settings: {}), name: "popover-" + suffix, scheme: scheme, width: 360)
-                try render(SettingsView(store: store, appearance: appearance, appAppearance: appAppearance,
-                                        touchBar: controller, login: login).frame(width: 600, height: 620),
-                           name: "settings-" + suffix, scheme: scheme, width: 600)
+                let settings = SettingsView(store: store, appearance: appearance, appAppearance: appAppearance,
+                                            touchBar: controller, login: login)
+                    .environment(\.colorScheme, scheme)
+                // Exercise the tabbed form in its real, window-sized viewport.
+                let window = SettingsWindow.make(title: store.text("QuotaTile Settings"), view: settings,
+                                                 available: NSSize(width: 1440, height: 900))
+                window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+                try capture(window, name: "settings-" + suffix, width: 600)
+                XCTAssertEqual(window.contentView?.bounds.height, 620)
                 try render(TouchBarContentView(store: store).frame(width: 844, height: 30), name: "touchbar-" + suffix, scheme: scheme, width: 844)
             }
         }
@@ -40,7 +46,7 @@ import CodexCore
         let freshLabels = accessibleText(host)
         XCTAssertTrue(freshLabels.contains("83"), freshLabels)
         // The same mounted view must lose stale accessible values, not merely a new fixture.
-        clock.date.addTimeInterval(331)
+        clock.advance(331)
         store.updateFreshness()
         host.layoutSubtreeIfNeeded()
         await Task.yield()
@@ -57,6 +63,144 @@ import CodexCore
             XCTAssertFalse(store.statusDescription.contains("58"))
         }
         let count = await gate.calls; XCTAssertEqual(count, 1)
+    }
+
+    func testResetCountsRemeasureAndKeepTheCreditBalanceSeparate() async throws {
+        let gate = FetchGate(), clock = UsageStoreTests.Clock()
+        let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
+        defer { store.shutdown() }
+        let panel = UsagePresentationController(store: store, settings: {})
+        func publish(_ count: Int?, restricted: Bool = false) async throws {
+            let resets = count.map { #","rateLimitResetCredits":{"availableCount":\#($0)}"# } ?? ""
+            let value = try UsageStoreTests().snapshot(plan: "plus", clock: clock, usageJSON: #"""
+                {"ordinaryUsageAllowed":\#(!restricted),"rateLimits":{
+                 "primary":{"usedPercent":25,"windowDurationMins":300,"resetsAt":1800000000},
+                 "credits":{"hasCredits":true,"balance":"2468.2500"}}\#(resets)}
+                """#)
+            store.refresh()
+            await gate.waitForStart()
+            await gate.finish(.success(value))
+            await store.waitForRefresh()
+            panel.resizeIfNeeded()
+        }
+
+        store.language = .fr
+        panel.configure(available: NSSize(width: 350, height: 500))
+        try await publish(nil)
+        let missing = panel.dataHeight
+        try await publish(0)
+        let zero = panel.dataHeight
+        XCTAssertGreaterThan(zero, missing)
+        try await publish(1_234_567_890)
+        XCTAssertGreaterThan(panel.dataHeight, zero, "The longer localized count must wrap and resize the panel")
+        try await publish(0)
+        XCTAssertEqual(panel.dataHeight, zero)
+        try await publish(nil)
+        XCTAssertEqual(panel.dataHeight, missing)
+
+        store.language = .en
+        for restricted in [false, true] {
+            try await publish(restricted ? 0 : 3, restricted: restricted)
+            for scheme in [ColorScheme.light, .dark] {
+                let view = UsageView(store: store, settings: {})
+                    .environment(\.usageAccessibility, UsageAccessibility(reduceTransparency: true))
+                try render(view, name: "resets-\(restricted ? "restricted" : "normal")-\(scheme)", scheme: scheme, width: 360)
+            }
+        }
+    }
+
+    func testRestrictionChangesInMountedPanelAndTouchBar() async throws {
+        let gate = FetchGate(), clock = UsageStoreTests.Clock()
+        clock.date = Date(timeIntervalSince1970: 1_799_991_000)
+        let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
+        defer { store.shutdown() }
+        let panel = UsagePresentationController(store: store, settings: {})
+        let strip = TouchBarUsageHost(store: store)
+        func publish(_ json: String) async throws {
+            let value = try UsageStoreTests().snapshot(plan: "plus", clock: clock, usageJSON: json)
+            store.refresh()
+            await gate.waitForStart()
+            await gate.finish(.success(value))
+            await store.waitForRefresh()
+            panel.resizeIfNeeded()
+        }
+        let window = #""primary":{"usedPercent":25,"windowDurationMins":300,"resetsAt":1800000000}"#
+        let credits = #""credits":{"hasCredits":true,"balance":"42"}"#
+        for language in AppLanguage.allCases.filter({ $0 != .system }) {
+            store.language = language
+            var heights: [CGFloat] = []
+            for (allowed, cap) in [(true, false), (false, false), (false, true), (true, false)] {
+                try await publish(#"{"ordinaryUsageAllowed":\#(allowed),"rateLimits":{\#(window),\#(credits),"spendControlReached":\#(cap)}}"#)
+                heights.append(panel.dataHeight)
+                XCTAssertEqual(panel.preferredContentSize.width, 360)
+                XCTAssertFalse(panel.scrolling)
+                strip.updateContent()
+                let label = try XCTUnwrap(strip.accessibilityLabel())
+                XCTAssertEqual(label.contains(store.text("Included usage blocked")), !allowed)
+                XCTAssertEqual(label.contains(store.text("Spending limit reached")), cap)
+                if language == .de && allowed && heights.count == 1 {
+                    try render(UsageView(store: store, settings: {}), name: "unrestricted-de", scheme: .light, width: 360)
+                }
+                guard cap else { continue }
+                for width: CGFloat in [844, 140, 844] {
+                    strip.frame.size = NSSize(width: width, height: 30)
+                    strip.layoutSubtreeIfNeeded()
+                    let field = try XCTUnwrap(strip.subviews.compactMap { $0 as? NSTextField }.first { !$0.isHidden })
+                    XCTAssertTrue(strip.essentialTextFits, language.rawValue)
+                    let full = "⚠︎ " + store.text("Included usage blocked") + ". " + store.text("Spending limit reached")
+                    XCTAssertEqual(field.stringValue, width == 140 ? store.menuTitle : full)
+                    XCTAssertTrue(field.accessibilityLabel()?.contains(store.text("Spending limit reached")) == true)
+                }
+                try render(UsageView(store: store, settings: {}), name: "restricted-" + language.rawValue, scheme: .light, width: 360)
+                if language == .en {
+                    try render(TouchBarContentView(store: store).frame(width: 844, height: 30), name: "restricted-strip", scheme: .dark, width: 844)
+                }
+            }
+            XCTAssertLessThan(heights[0], heights[1])
+            XCTAssertLessThan(heights[1], heights[2])
+            XCTAssertEqual(heights[0], heights[3])
+        }
+    }
+
+    func testSecondaryAndWindowlessSpendingWarnings() async throws {
+        let gate = FetchGate(), clock = UsageStoreTests.Clock()
+        clock.date = Date(timeIntervalSince1970: 1_799_991_000)
+        let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
+        defer { store.shutdown() }
+        let strip = TouchBarUsageHost(store: store)
+        store.language = .en
+        let window = #""primary":{"usedPercent":25,"windowDurationMins":300,"resetsAt":1800000000}"#
+        let other = #""other":{"limitName":"Additional quota","spendControlReached":true,\#(window),"rateLimitReachedType":"future-private-reason"}"#
+        let json = #"{"rateLimitsByLimitId":{"codex":{"limitName":"Codex",\#(window)},\#(other)}}"#
+        let secondary = try UsageStoreTests().snapshot(plan: "plus", clock: clock, usageJSON: json)
+        store.refresh()
+        await gate.waitForStart()
+        await gate.finish(.success(secondary))
+        await store.waitForRefresh()
+        XCTAssertTrue(accessibleText(strip).contains("75% remaining"))
+        XCTAssertFalse(accessibleText(strip).contains("Spending limit"))
+        XCTAssertFalse((store.diagnostics + store.supportDiagnostics).contains("future-private-reason"))
+        XCTAssertFalse(store.localizer.limitStatus("future-private-reason").contains("future-private-reason"))
+        XCTAssertTrue(store.localizer.limitStatus("rate_limit_reached").contains("Rate limit reached"))
+        try render(UsageView(store: store, settings: {}), name: "restricted-other", scheme: .dark, width: 360)
+
+        let noWindows = try UsageStoreTests().snapshot(plan: "plus", clock: clock,
+            usageJSON: #"{"rateLimits":{"spendControlReached":true,"credits":{"hasCredits":true}}}"#)
+        store.refresh()
+        await gate.waitForStart()
+        await gate.finish(.success(noWindows))
+        await store.waitForRefresh()
+        let credit = try XCTUnwrap(store.visibleSnapshot?.usage.main?.credits)
+        XCTAssertEqual(UsageDataView.creditRowText(credit, localizer: store.localizer, restricted: true).detail, "Balance unknown")
+        try render(UsageView(store: store, settings: {}), name: "restricted-no-windows", scheme: .light, width: 360)
+        XCTAssertTrue(accessibleText(strip).contains("Spending limit reached"))
+        store.refresh()
+        await gate.waitForStart()
+        XCTAssertTrue(accessibleText(strip).contains("previous verified data"))
+        await gate.finish(.failure(ClientError.malformed))
+        await store.waitForRefresh()
+        XCTAssertNil(store.visibleSnapshot)
+        XCTAssertFalse(accessibleText(strip).contains("Spending limit reached"))
     }
 
     func testBoundaryWarningsAcrossBothUsageSurfaces() async throws {
@@ -87,6 +231,11 @@ import CodexCore
         host.frame.size = host.fittingSize
         let window = NSWindow(contentRect: host.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = host
+        try capture(window, name: name, width: width)
+    }
+
+    private func capture(_ window: NSWindow, name: String, width: CGFloat) throws {
+        let host = try XCTUnwrap(window.contentView)
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(host.bounds.width, width, accuracy: 1)
         XCTAssertGreaterThan(host.bounds.height, 20)

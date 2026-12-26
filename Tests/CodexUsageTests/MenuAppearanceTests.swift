@@ -186,6 +186,31 @@ import CodexCore
             }
         }
     }
+    func testRestrictionTitlesFitWithLargestMenuTextAndSymbol() async throws {
+        let gate = FetchGate()
+        let store = try isolatedUsageStore(gate, testCase: self)
+        defer { store.shutdown() }
+        let appearance = MenuAppearance(defaults: try defaults())
+        appearance.setIconSize(18)
+        let icon = try MenuSymbol.allCases.map { symbol in
+            appearance.setSymbol(symbol)
+            return try XCTUnwrap(MenuRenderer.icon(appearance, systemOverride: true)).size.width
+        }.max() ?? 0
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 16, weight: .regular)
+        for (allowed, cap) in [(false, false), (true, true), (false, true)] {
+            let json = #"{"ordinaryUsageAllowed":\#(allowed),"rateLimits":{"spendControlReached":\#(cap)}}"#
+            store.refresh()
+            await gate.waitForStart()
+            await gate.finish(.success(try UsageStoreTests().snapshot(usageJSON: json)))
+            await store.waitForRefresh()
+            for language in AppLanguage.allCases.filter({ $0 != .system }) {
+                store.language = language
+                let width = (store.menuTitle as NSString).size(withAttributes: [.font: font]).width
+                XCTAssertLessThanOrEqual(ceil(width) + ceil(icon) + 8, 160, store.menuTitle)
+            }
+        }
+    }
+
     func testUnavailableMetadataAndMissingPercentagesUseSystemColours() async throws {
         let gate = FetchGate(); let store = try isolatedUsageStore(gate, testCase: self)
         defer { store.shutdown() }

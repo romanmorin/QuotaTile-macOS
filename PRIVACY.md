@@ -10,7 +10,11 @@ Codex manages its own authentication, network requests and local state. QuotaTil
 
 ## What stays on the Mac
 
-Account type, plan, quota buckets, credits and reset times stay in memory and clear on failed verification or expiry. Last-check and measurement timestamps and verified local executable and version metadata stay in memory after invalidation. The account response can contain an email address. QuotaTile compares it in memory before and after the usage read to detect an account change, then discards it. It does not display, log, save or copy the address or an identity hash. Account identifiers and banners are ignored. QuotaTile writes no usage history. Refresh interval, icon visibility, app language, app and menu appearance and Touch Bar choices are stored in the local preferences domain.
+QuotaTile checks the account before and after reading usage. To detect a switch, it compares the email address and ChatGPT user ID in memory when Codex supplies them, then discards them. QuotaTile does not display, log, save or copy either value or retain an identity hash. It ignores the separate account ID and banners in the usage response.
+
+QuotaTile hides the reading if the user ID changes, appears in only one check or is invalid. If neither check supplies a user ID, QuotaTile relies on the other account details and change notifications. A workspace switch by the same user or a switch away and back between checks can go undetected.
+
+Account type, plan, quota buckets, credits and reset times stay in memory and clear on failed verification or expiry. Last-check and measurement timestamps and verified local executable and version metadata stay in memory after invalidation. QuotaTile writes no usage history. Refresh interval, icon visibility, app language, app and menu appearance and Touch Bar choices are stored in the local preferences domain.
 
 QuotaTile has no telemetry, analytics, remote logging or crash-reporting SDK. It discards the Codex process’s error stream and requests that Codex disable analytics and telemetry exports. macOS may generate its own system diagnostics.
 
@@ -18,7 +22,9 @@ QuotaTile has no telemetry, analytics, remote logging or crash-reporting SDK. It
 
 QuotaTile requests no Accessibility, Input Monitoring, Screen Recording or Full Disk Access. The unnotarized download can encounter a macOS opening warning. Follow the [checksum and opening instructions](README.md#download-and-first-opening) before deciding whether to open it. **Launch at Login** is optional. macOS stores that registration if you enable it.
 
-On supported hardware, the Touch Bar display and automatic presentation are on by default. While QuotaTile runs, it receives app activation, termination and session events from macOS and uses foreground app identity and process information to manage presentation. These observations continue when presentation is disabled. They stay in memory, and QuotaTile does not record app history or inspect screens, conversations, internal Codex activity or input. Presentation uses two undocumented AppKit methods isolated from the Codex client. Clicking **Official Usage** opens a fixed OpenAI URL in your browser without passing account data.
+On supported hardware, the Touch Bar display and automatic presentation are on by default. While QuotaTile runs, it receives app activation, termination and session events from macOS and uses foreground app identity and process information to manage presentation. These observations continue when presentation is disabled. They stay in memory, and QuotaTile does not record app history or inspect screens, conversations, internal Codex activity or input. Presentation uses two undocumented AppKit methods isolated from the Codex client.
+
+**Official Usage** opens the Codex usage page on OpenAI’s site. **Privacy** and **Security** in **Settings → About** open the project documents on GitHub. QuotaTile opens these fixed links in your browser only when you select them. It adds no account details, usage data, local paths or tracking parameters.
 
 ## Diagnostics and support
 

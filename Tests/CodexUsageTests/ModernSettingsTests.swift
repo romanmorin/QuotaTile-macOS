@@ -87,7 +87,7 @@ import IconSwitching
         let clock = UsageStoreTests.Clock()
         let gate = FetchGate()
         let store = UsageStore(defaults: defaults, schedulingEnabled: false,
-                               now: { clock.date }, fetch: { try await gate.fetch() })
+                               now: { clock.date }, instant: { clock.instant }, fetch: { try await gate.fetch() })
         let preferences = AppAppearancePreferences(defaults: defaults)
         let menu = MenuAppearance(defaults: defaults)
         menu.setIconColor(MenuColor(red: 0.8, green: 0.1, blue: 0.2))
@@ -106,7 +106,7 @@ import IconSwitching
         XCTAssertEqual(touchBar.session.consumedHost, 17)
         store.refresh()
         await gate.waitForStart()
-        await gate.finish(.success(try UsageStoreTests().snapshot(fetchedAt: clock.date)))
+        await gate.finish(.success(try UsageStoreTests().snapshot(clock: clock)))
         await store.waitForRefresh()
         let deadline = store.nextRefreshAt
         let measured = store.lastUsageAt

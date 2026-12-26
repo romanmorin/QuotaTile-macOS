@@ -65,6 +65,39 @@ final class ProtocolTests: XCTestCase {
             XCTAssertFalse(try RPC.decode(UsageResponse.self, data: Data(payload.utf8)).hasKnownUsage)
         }
     }
+    func testRestrictionScopeFollowsTheNormalizedMap() throws {
+        for suffix in ["", #","rateLimitsByLimitId":null"#, #","rateLimitsByLimitId":{}"#] {
+            let json = #"{"ordinaryUsageAllowed":null,"rateLimits":{"spendControlReached":true}\#(suffix)}"#
+            let response = try RPC.decode(UsageResponse.self, data: Data(json.utf8))
+            XCTAssertNil(response.ordinaryUsageAllowed)
+            XCTAssertEqual(response.main?.spendControlReached, true)
+            XCTAssertFalse(response.hasKnownUsage)
+        }
+        let json = #"""
+        {"rateLimits":{"spendControlReached":false},"spendControlReached":false,
+         "rateLimitsByLimitId":{"z":{"spendControlReached":null},
+         "a":{"spendControlReached":true,"ordinaryUsageAllowed":false,"futureField":{}}}}
+        """#
+        let response = try RPC.decode(UsageResponse.self, data: Data(json.utf8))
+        XCTAssertNil(response.ordinaryUsageAllowed)
+        XCTAssertEqual(response.buckets.map(\.id), ["a", "z"])
+        XCTAssertEqual(response.main?.spendControlReached, true)
+        XCTAssertNil(response.buckets.last?.value.spendControlReached)
+    }
+
+    func testMalformedRestrictionFlagsRejectTheEntireRead() {
+        for bad in ["0", "1", #""false""#, "[]", #"{"detail":"sensitive"}"#] {
+            for json in [
+                #"{"rateLimits":{},"ordinaryUsageAllowed":\#(bad)}"#,
+                #"{"rateLimits":{"spendControlReached":\#(bad)}}"#,
+                #"{"rateLimitsByLimitId":{"codex":{},"other":{"spendControlReached":\#(bad)}}}"#
+            ] {
+                XCTAssertThrowsError(try RPC.decode(UsageResponse.self, data: Data(json.utf8))) {
+                    guard case .malformed? = $0 as? ClientError else { return XCTFail("Expected sanitized parse failure") }
+                }
+            }
+        }
+    }
     func testServerErrorSanitized() throws {
         XCTAssertThrowsError(try RPC.response(fixture("server-error"), id: 3)) { error in
             XCTAssertFalse(error.localizedDescription.contains("SENSITIVE")); XCTAssertTrue(error.localizedDescription.contains("-32000"))

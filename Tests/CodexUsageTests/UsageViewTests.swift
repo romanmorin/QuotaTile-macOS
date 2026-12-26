@@ -4,6 +4,31 @@ import SwiftUI
 @testable import CodexUsage
 
 @MainActor final class UsageViewTests: XCTestCase {
+    func testAvailableResetsKeepZeroSeparateFromMissingAndFromTheBalance() throws {
+        let english = Localizer(language: .en)
+        func summary(_ json: String) throws -> ResetCredits? {
+            try JSONDecoder().decode(UsageResponse.self, from: Data(json.utf8)).rateLimitResetCredits
+        }
+        for json in [#"{"rateLimits":{"credits":{"hasCredits":true,"balance":"42"}}}"#,
+                     #"{"rateLimitResetCredits":null}"#, #"{"rateLimitResetCredits":{}}"#,
+                     #"{"rateLimitResetCredits":{"availableCount":null}}"#] {
+            XCTAssertNil(english.availableResets(try summary(json)))
+        }
+        for count in [0, 1, 2, 12345] {
+            let value = try summary(#"{"rateLimitResetCredits":{"availableCount":\#(count)}}"#)
+            for language in AppLanguage.allCases where language != .system {
+                let localizer = Localizer(language: language)
+                let label = try XCTUnwrap(localizer.availableResets(value))
+                let number = count.formatted(.number.locale(localizer.locale))
+                XCTAssertEqual(label.components(separatedBy: number).count, 2, label)
+                XCTAssertFalse(label.contains("%@"))
+                if language == .en {
+                    XCTAssertEqual(label, "Available usage limit resets: \(count == 12345 ? "12,345" : String(count))")
+                }
+            }
+        }
+    }
+
     func testCreditRowShowsOneEnglishPhraseWithoutRounding() throws {
         let long = String(repeating: "123", count: 135) + ".987654321"
         let groupedLong = Array(repeating: "123", count: 135).joined(separator: ",") + ".987654321"
@@ -51,7 +76,7 @@ import SwiftUI
         let single = try fixtureCredits("1.000")
         let expectations: [(AppLanguage, String, String)] = [
             (.en, "12,345.25 credits remaining", "1 credit remaining"),
-            (.de, "Noch 12.345,25 Credits verfügbar", "Noch 1 Credit verfügbar"),
+            (.de, "Guthaben von 12.345,25 Credits", "Guthaben von 1 Credit"),
             (.ru, "Остаток кредитов: 12\u{00a0}345,25", "Остался 1 кредит"),
             (.uk, "Залишок кредитів: 12\u{00a0}345,25", "Залишився 1 кредит"),
             (.es, "Quedan 12.345,25 créditos", "Queda 1 crédito"),
@@ -73,6 +98,22 @@ import SwiftUI
         let spanish = Localizer(language: .system, preferredLanguages: ["es-ES"], formattingLocale: Locale(identifier: "es_ES"))
         XCTAssertEqual(india.creditsRemaining("1234567.2500"), "12,34,567.25 credits remaining")
         XCTAssertEqual(spanish.creditsRemaining("2468.2500"), "Quedan 2468,25 créditos")
+    }
+
+    func testGermanBalanceKeepsPrecisionWithoutPromisingAvailability() throws {
+        let german = Localizer(language: .de, formattingLocale: Locale(identifier: "de_DE"))
+        for (raw, expected) in [
+            ("1.000", "Guthaben von 1 Credit"),
+            ("42", "Guthaben von 42 Credits"),
+            ("12345.2500", "Guthaben von 12.345,25 Credits"),
+            ("0.00000000000000000000700", "Guthaben von 0,000000000000000000007 Credits")
+        ] {
+            for restricted in [false, true] {
+                let row = UsageDataView.creditRowText(try fixtureCredits(raw), localizer: german, restricted: restricted)
+                XCTAssertEqual(row.label, expected)
+                XCTAssertNil(row.detail)
+            }
+        }
     }
 
     func testLocalizedCreditRowsFitTheNativeUsageLayout() async throws {
@@ -99,7 +140,7 @@ import SwiftUI
     func testLightAndDarkLayoutsWithLongMetadataAndMissingFields() async throws {
         let account = try RPC.decode(AccountResponse.self, data: Data(#"{"account":{"type":"chatgpt","planType":"A future subscription plan with a deliberately long descriptive name"}}"#.utf8))
         let usage = try RPC.decode(UsageResponse.self, data: Data(#"{"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":17,"windowDurationMins":300}},"unknown-bucket":{"limitName":"A new allowance with a long name","primary":{"usedPercent":95,"windowDurationMins":77},"secondary":{"usedPercent":30,"windowDurationMins":10080}}}}"#.utf8))
-        let snapshot = Snapshot(account: try XCTUnwrap(account.account), usage: usage, fetchedAt: Date(), executable: "/test", version: "codex-cli test")
+        let snapshot = Snapshot(account: try XCTUnwrap(account.account), usage: usage, fetchedAt: Date(), acquiredAt: .now, executable: "/test", version: "codex-cli test")
         let store = UsageStore(schedulingEnabled: false, fetch: { snapshot })
         store.refresh(); await store.waitForRefresh()
         for scheme in [ColorScheme.light, .dark] {
@@ -117,18 +158,18 @@ import SwiftUI
     func testRefreshingExpiredAndNoWindowLayoutsInBothAppearances() async throws {
         let gate = FetchGate()
         let clock = UsageStoreTests.Clock()
-        let store = UsageStore(schedulingEnabled: false, now: { clock.date }, fetch: { try await gate.fetch() })
+        let store = UsageStore(schedulingEnabled: false, now: { clock.date }, instant: { clock.instant }, fetch: { try await gate.fetch() })
         let account = try RPC.decode(AccountResponse.self, data: Data(#"{"account":{"type":"chatgpt","planType":"future_plan"}}"#.utf8))
         let usage = try RPC.decode(UsageResponse.self, data: Data(#"{"rateLimits":{"primary":{"usedPercent":100,"windowDurationMins":77,"resetsAt":1},"secondary":{"windowDurationMins":300},"credits":{"hasCredits":true,"balance":"12.34"}},"rateLimitResetCredits":{"availableCount":3}}"#.utf8))
         store.refresh(); await gate.waitForStart()
-        await gate.finish(.success(Snapshot(account: try XCTUnwrap(account.account), usage: usage, fetchedAt: clock.date, executable: "/test", version: "test")))
+        await gate.finish(.success(Snapshot(account: try XCTUnwrap(account.account), usage: usage, fetchedAt: clock.date, acquiredAt: clock.instant, executable: "/test", version: "test")))
         await store.waitForRefresh()
         store.refresh(); await gate.waitForStart()
         for scheme in [ColorScheme.light, .dark] { try render(store, name: "refreshing-\(scheme)", scheme: scheme) }
-        clock.date.addTimeInterval(3600); store.updateFreshness()
+        clock.advance(3600); store.updateFreshness()
         for scheme in [ColorScheme.light, .dark] { try render(store, name: "expired-\(scheme)", scheme: scheme) }
         let empty = try RPC.decode(UsageResponse.self, data: Data(#"{"rateLimitResetCredits":{"availableCount":3}}"#.utf8))
-        await gate.finish(.success(Snapshot(account: try XCTUnwrap(account.account), usage: empty, fetchedAt: clock.date, executable: "/test", version: "test")))
+        await gate.finish(.success(Snapshot(account: try XCTUnwrap(account.account), usage: empty, fetchedAt: clock.date, acquiredAt: clock.instant, executable: "/test", version: "test")))
         await store.waitForRefresh()
         for scheme in [ColorScheme.light, .dark] { try render(store, name: "no-windows-\(scheme)", scheme: scheme) }
     }

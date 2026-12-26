@@ -90,7 +90,8 @@ struct MenuColor: Codable, Equatable {
         item.length = width(for: button)
     }
     static func requiresSystemColors(store: UsageStore, highlighted: Bool, increasedContrast: Bool) -> Bool {
-        let hasMeasurement = store.visibleSnapshot?.usage.main?.windows.prefix(2).contains { $0.remaining != nil } ?? false
+        guard let usage = store.visibleSnapshot?.usage, store.localizer.mainWarning(usage) == nil else { return true }
+        let hasMeasurement = usage.main?.windows.prefix(2).contains { $0.remaining != nil } ?? false
         return highlighted || increasedContrast || !hasMeasurement
     }
     static func width(for button: NSButton) -> CGFloat {

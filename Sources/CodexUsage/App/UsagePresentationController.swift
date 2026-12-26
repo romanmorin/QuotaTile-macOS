@@ -40,7 +40,8 @@ import SwiftUI
     private var structure: String {
         var bucketKeys: [String] = []
         for bucket in store.visibleSnapshot?.usage.buckets ?? [] {
-            var fields = [bucket.id, bucket.value.limitName ?? "", bucket.value.rateLimitReachedType ?? ""]
+            var fields = [bucket.id, bucket.value.limitName ?? "", bucket.value.rateLimitReachedType.map(store.localizer.limitStatus) ?? ""]
+            fields.append(String(bucket.value.spendControlReached == true))
             fields.append(String(bucket.value.credits?.visible ?? false))
             fields.append(bucket.value.credits?.balance ?? "")
             for window in bucket.value.windows {
@@ -54,9 +55,9 @@ import SwiftUI
         let localizer = store.localizer
         return [store.language.rawValue, localizer.resolvedLanguageID, localizer.locale.identifier,
                 String(describing: localizer.hourCycle), localizer.timeZone.identifier,
-                store.planTitle ?? "", buckets, store.error ?? "",
+                store.planTitle ?? "", buckets, String(store.visibleSnapshot?.usage.ordinaryUsageAllowed == false), store.error ?? "",
                 String(store.refreshing), String(presentation.details), String(store.lastUsageAt != nil), String(store.lastVerifiedAt != nil),
-                String(store.visibleSnapshot?.usage.rateLimitResetCredits?.availableCount != nil)].joined(separator: "\n")
+                store.visibleSnapshot?.usage.rateLimitResetCredits?.availableCount.map(String.init) ?? ""].joined(separator: "\n")
     }
     func resizeIfNeeded(force: Bool = false) {
         let key = structure

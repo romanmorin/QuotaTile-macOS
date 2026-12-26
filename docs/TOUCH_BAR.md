@@ -48,6 +48,12 @@ appears only when the measured content cannot fit. Paging changes presentation
 only, without fetching, scheduling or re-presenting. No fixed hardware width
 is assumed. The popover continues to show every bucket.
 
+If included usage is blocked or the first bucket has reached a spending
+limit, the strip shows the applicable warnings in place of its percentages
+and rails. Narrow layouts use a short label with the full warning available
+to accessibility. The popover keeps the measurements and shows spending
+limits on other buckets next to the affected quota.
+
 English (US), German, Russian, Ukrainian, Spanish, Italian, French, Turkish,
 Portuguese (`Português` / `pt-BR`), Simplified Chinese (`简体中文` / `zh-Hans`),
 Japanese and Korean share the same state and typed-format validation. System

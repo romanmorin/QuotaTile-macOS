@@ -6,43 +6,45 @@
 
 <p align="center">Apple silicon · macOS 14 or later · <a href="#codex-installation">Signed-in Codex installation</a></p>
 
-<p align="center"><strong><a href="https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7">Download 1.5.7</a></strong> · <a href="#download-and-first-opening">Verify and open</a> · <a href="#privacy-and-permissions">Privacy</a> · <a href="#build-from-source">Build from source</a></p>
+<p align="center"><strong><a href="https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8">Download 1.5.8</a></strong> · <a href="#download-and-first-opening">Verify and open</a> · <a href="#privacy-and-permissions">Privacy</a> · <a href="#build-from-source">Build from source</a></p>
 
-<p align="center"><a href="docs/images/usage-dark-1.5.7.png"><img src="docs/images/usage-dark-1.5.7.png" width="520" alt="QuotaTile’s menu-bar item and dark popover with sample percentages, reset times and credits"></a></p>
+<p align="center"><a href="docs/images/usage-light-1.5.8.png"><img src="docs/images/usage-light-1.5.8.png" width="580" alt="QuotaTile in Light appearance. The menu bar shows 74% and 43% remaining. The popover lists scheduled resets, a credit balance and two available usage limit resets."></a></p>
 
-*Menu-bar item and Dark popover with sample data.*
+<p align="center"><em>Native menu item and popover arranged together with sample data.</em></p>
 
 ## At a glance
 
-- See remaining usage, reset times and credits reported by Codex. Times follow your Mac’s clock format and time zone. Missing values stay unknown.
-- QuotaTile checks on launch and refreshes every 1, 5, 15 or 30 minutes. You can also refresh manually.
+- Check how much of each limit remains and when it resets. Times follow your Mac’s time zone and clock format.
+- Check your credit balance and the number of available usage limit resets separately. Missing values stay unknown.
+- Get a warning when Codex blocks included usage or reports a spending cap for a particular quota. Unused quota and credits alone don’t guarantee access.
+- Choose a refresh interval of 1, 5, 15 or 30 minutes, or refresh manually. Time asleep counts toward refresh and expiry.
 - Choose System, Light or Dark appearance and adjust the menu-bar symbol, size and colors.
 - On supported hardware, the optional legacy Touch Bar shares the same reading.
 
-QuotaTile is an independent macOS app with no affiliation with or endorsement from OpenAI.
+QuotaTile is an independent macOS app with no affiliation with or endorsement from OpenAI. [What’s new in 1.5.8](CHANGELOG.md#158-24)
 
 ## Download and first opening
 
-The download uses the Midnight icon. It requires an Apple silicon Mac running macOS 14 or later and a supported, signed-in [Codex installation](#codex-installation). Apple has not notarized this build.
+QuotaTile **1.5.8 (24)** uses the fixed Midnight icon and has no icon picker. It requires an Apple silicon Mac running macOS 14 or later and a supported, signed-in [Codex installation](#codex-installation). The ZIP contains an **ad hoc signed, unnotarized** app.
 
 **QuotaTile checks usage as soon as it opens.** If it finds Codex, it starts the local Codex process, which uses your existing sign-in to contact OpenAI. [Privacy and permissions](#privacy-and-permissions)
 
-1. On the [1.5.7 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7), find **Assets**. Save both files below in the same folder.
-   - `QuotaTile-1.5.7-23-arm64-unnotarized.zip`
-   - `QuotaTile-1.5.7-23-arm64-unnotarized.zip.sha256`
+1. On the [planned 1.5.8 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8), find **Assets**. Save both files below in the same folder.
+   - `QuotaTile-1.5.8-24-arm64-unnotarized.zip`
+   - `QuotaTile-1.5.8-24-arm64-unnotarized.zip.sha256`
 2. In Terminal, change to that folder (for example, `cd ~/Downloads`). Run this command to verify the ZIP.
 
    ```sh
-   shasum -a 256 -c QuotaTile-1.5.7-23-arm64-unnotarized.zip.sha256
+   shasum -a 256 -c QuotaTile-1.5.8-24-arm64-unnotarized.zip.sha256
    ```
 
-   Continue only if the ZIP reports `OK`. The expected SHA-256 is `7a53848613b6ce15188961f7ea9bae4048c4d5521164e6e0550b05a970a015d0`.
+   Continue only if the ZIP reports `OK`. The expected SHA-256 is `8cac01d33fa4ce3f31e2a2cc02be9af89e24198d5ff8b8fee67de5a47eaf68a9`.
 3. Double-click the ZIP in Finder. Move `QuotaTile.app` to Applications. **If Finder asks to replace an app, cancel and [check which copy you have](#if-you-already-have-quotatile) first.** Open QuotaTile from Applications. If macOS blocks it, see [the first-opening guidance](#if-macos-asks-for-approval).
-4. Click the icon or percentage in the menu bar to see usage. The gear opens Settings and the power button quits QuotaTile.
+4. Click the icon or percentage in the menu bar to see usage. The gear opens Settings and the power button quits QuotaTile. Find the version, Privacy and Security in **Settings → About**.
 
 ### If macOS asks for approval
 
-If macOS says Apple **could not verify** QuotaTile is free of malware, read [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust the source, the checksum passed and you choose to proceed, look for **Open Anyway** beside QuotaTile in **System Settings → Privacy & Security**. Check the app name before confirming. macOS remembers this exception.
+If macOS says Apple **could not verify** QuotaTile is free of malware, read [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust the source, the checksum passed and you choose to proceed, look for **Open Anyway** beside QuotaTile in **System Settings → Privacy & Security**. Check the app name before confirming. Your Mac may ask for Touch ID or administrator authentication. macOS remembers the exception for this app.
 
 **Stop** if the checksum fails, macOS blocks the app without offering that option, or the alert says the app is damaged, contains malware or will damage your computer.
 
@@ -69,13 +71,13 @@ The executable must resolve inside `/Applications`, `/opt/homebrew` or `/usr/loc
 
 ## Appearance and Settings
 
-<a href="docs/images/usage-light-1.5.7.png"><img src="docs/images/usage-light-1.5.7.png" width="520" alt="QuotaTile’s menu-bar item and light popover with sample usage and credits"></a>
+<a href="docs/images/usage-dark-1.5.8.png"><img src="docs/images/usage-dark-1.5.8.png" width="580" alt="Dark popover showing the five-hour and weekly limits, the last check and the compact footer with Refresh, Official Usage, Settings and Quit."></a>
 
-*Light popover with the same sample data.*
+*The same sample in Dark appearance. Credits and available resets appear on separate lines.*
 
-<a href="docs/images/settings-fixed-en-1.5.7.png"><img src="docs/images/settings-fixed-en-1.5.7.png" width="600" alt="English General Settings showing menu bar, Touch Bar, appearance and language controls"></a>
+<a href="docs/images/settings-fixed-en-1.5.8.png"><img src="docs/images/settings-fixed-en-1.5.8.png" width="600" alt="English General Settings for the fixed Midnight build, scrolled to the menu bar, Touch Bar, appearance and language controls."></a>
 
-*English General Settings for the fixed-icon build, with a simulated Touch Bar state.*
+*English Settings for the fixed-icon build, with simulated Touch Bar support.*
 
 ## Languages
 
@@ -83,7 +85,7 @@ The executable must resolve inside `/Applications`, `/opt/homebrew` or `/usr/loc
 
 ## Privacy and permissions
 
-QuotaTile keeps preferences on your Mac and usage snapshots in memory. It does not read tokens or browser storage, send telemetry, or check for updates. Refresh after switching accounts.
+QuotaTile keeps preferences on your Mac and usage readings in memory. During refresh, it compares the email address and ChatGPT user ID in memory when Codex provides them, then discards both. Some switches can go undetected, so refresh after changing accounts. QuotaTile does not read tokens or browser storage, send telemetry, or check for updates.
 
 QuotaTile requests no Accessibility, Input Monitoring, Screen Recording or Full Disk Access. **Launch at Login** is optional. On supported hardware the Touch Bar display and automatic presentation are on by default. QuotaTile receives foreground app identity and app and session events locally while running, even if you turn presentation off. It does not record app history, screen content or input. [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
@@ -99,9 +101,9 @@ If you enabled **Launch at Login**, turn it off in that copy’s Settings. Click
 
 ## Compatibility and test scope
 
-On one Apple silicon Mac running macOS 27, the GitHub download showed fresh usage. One click on the power button closed the idle app, and it reopened normally. The Mac had already approved an earlier version.
+On one Apple silicon Mac running macOS 27.3, the locally extracted **1.5.8** app showed fresh verified usage, reset times and an available reset count. Tests with sample data covered credit balances and restrictions.
 
-First opening without prior approval, installation in Applications, upgrades, startup at the next login, other systems and physical Touch Bar use remain untested. [Full test details](docs/PUBLICATION.md#release-verification)
+The GitHub download and reopen test covered **1.5.7** on a Mac that had already approved an earlier version. Opening a downloaded 1.5.8, first opening without prior approval, installation in Applications, upgrades, next-login startup, other Macs and physical Touch Bar use remain untested. [Full test details](docs/PUBLICATION.md#release-verification)
 
 ## Touch Bar and other limits
 

@@ -67,6 +67,7 @@ public struct StripWindow: Equatable, Sendable {
     private var values: [StripWindow] = []
     private var segments: [SegmentView] = []
     private let empty = NSTextField(labelWithString: "")
+    private var fallback: (full: String, compact: String, fullWidth: CGFloat)?
     private let pager = NSButton(title: "", target: nil, action: nil)
     public private(set) var page = 0
     public private(set) var paging = false
@@ -90,7 +91,7 @@ public struct StripWindow: Equatable, Sendable {
         pager.setContentCompressionResistancePriority(.required, for: .horizontal)
     }
     public required init?(coder: NSCoder) { nil }
-    public func update(_ windows: [StripWindow], unavailable: String) {
+    public func update(_ windows: [StripWindow], unavailable: String, compactUnavailable: String? = nil) {
         if windows != values {
             values = windows
             while segments.count > windows.count { segments.removeLast().removeFromSuperview() }
@@ -100,6 +101,7 @@ public struct StripWindow: Equatable, Sendable {
         }
         empty.stringValue = unavailable
         empty.setAccessibilityLabel(unavailable)
+        fallback = compactUnavailable.map { (unavailable, $0, ceil(empty.fittingSize.width)) }
         needsLayout = true
     }
     @objc public func nextPage() {
@@ -111,6 +113,10 @@ public struct StripWindow: Equatable, Sendable {
         super.layout()
         paging = segments.count > 1 && (segments.count > 2 || requiredPairWidth > bounds.width)
         pager.isHidden = !paging; empty.isHidden = !segments.isEmpty
+        if let fallback, segments.isEmpty {
+            let label = bounds.width < fallback.fullWidth ? fallback.compact : fallback.full
+            if empty.stringValue != label { empty.stringValue = label }
+        }
         empty.frame = bounds
         pager.title = "\(page + 1)/\(segments.count)"
         let pagerWidth: CGFloat = paging ? max(44, pager.fittingSize.width) : 0

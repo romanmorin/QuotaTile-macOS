@@ -7,7 +7,7 @@ import CodexCore
     func testFooterControlsHaveUniformNativeGeometryAcrossLanguagesAndAppearances() throws {
         let store = try isolatedUsageStore(FetchGate(), testCase: self)
         defer { store.shutdown() }
-        for language in [AppLanguage.en, .de, .ru] {
+        for language in AppLanguage.allCases where language != .system {
             store.language = language
             for dark in [false, true] {
                 let fixture = footer(store, dark: dark)
@@ -79,6 +79,8 @@ import CodexCore
         print("NATIVE ACTION FRAMES \(context): \(frames)")
         XCTAssertEqual(frames.count, 4, "The native host must expose each of the four action controls: \(context)")
         let first = try XCTUnwrap(frames.first)
+        XCTAssertEqual(host.bounds.height, first.height + 9, accuracy: 1,
+                       "The footer should contain only the separator, spacing and one action row")
         for frame in frames {
             XCTAssertEqual(frame.height, first.height, accuracy: 0.5, context)
             XCTAssertEqual(frame.midY, first.midY, accuracy: 0.5, context)

@@ -37,22 +37,25 @@ public struct RateBucket: Decodable, Sendable {
     public let primary: RateWindow?
     public let secondary: RateWindow?
     public let credits: Credits?
+    public let spendControlReached: Bool?
     public let planType: String?
     public let rateLimitReachedType: String?
     public var windows: [RateWindow] { [primary, secondary].compactMap { $0 } }
 }
 public struct ResetCredits: Decodable, Sendable { public let availableCount: Int? }
 public struct UsageResponse: Decodable, Sendable {
+    public let ordinaryUsageAllowed: Bool?
     public let rateLimits: RateBucket?
     public let rateLimitsByLimitId: [String: RateBucket]?
     public let rateLimitResetCredits: ResetCredits?
     public let buckets: [(id: String, value: RateBucket)]
-    private enum CodingKeys: String, CodingKey { case rateLimits, rateLimitsByLimitId, rateLimitResetCredits }
+    private enum CodingKeys: String, CodingKey { case ordinaryUsageAllowed, rateLimits, rateLimitsByLimitId, rateLimitResetCredits }
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         guard [.rateLimits, .rateLimitsByLimitId, .rateLimitResetCredits].contains(where: container.contains) else {
             throw ClientError.malformed
         }
+        ordinaryUsageAllowed = try container.decodeIfPresent(Bool.self, forKey: .ordinaryUsageAllowed)
         rateLimits = try container.decodeIfPresent(RateBucket.self, forKey: .rateLimits)
         rateLimitsByLimitId = try container.decodeIfPresent([String: RateBucket].self, forKey: .rateLimitsByLimitId)
         rateLimitResetCredits = try container.decodeIfPresent(ResetCredits.self, forKey: .rateLimitResetCredits)
@@ -69,6 +72,7 @@ public struct Snapshot: Sendable {
     public let account: Account
     public let usage: UsageResponse
     public let fetchedAt: Date
+    public let acquiredAt: ContinuousClock.Instant
     public let executable: String
     public let version: String
     public var plan: String { account.planType ?? usage.main?.planType ?? "Unknown plan" }

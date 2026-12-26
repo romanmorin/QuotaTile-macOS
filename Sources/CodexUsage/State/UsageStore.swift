@@ -11,6 +11,10 @@ import Combine
     @Published private(set) var lastVerifiedAt: Date?
     @Published private(set) var lastUsageAt: Date?
     @Published var interval: Int {
+        willSet {
+            // A longer interval must not revive data whose expiry callback is still queued.
+            if newValue > interval { updateFreshness() }
+        }
         didSet {
             defaults.set(interval, forKey: "refreshMinutes")
             updateFreshness()
@@ -26,7 +30,11 @@ import Combine
     func text(_ key: String) -> String { localizer.text(key) }
     private var timer: Timer?
     private var freshnessTimer: Timer?
+    // Invalidating a Timer cannot retract a callback already queued on MainActor.
+    private var pollArm: UInt64 = 0
+    private var expiryArm: UInt64 = 0
     private var wakeObserver: NSObjectProtocol?
+    private var clockObserver: NSObjectProtocol?
     private var refreshTask: Task<Void, Never>?
     private var generation: UInt64 = 0
     private var stopping = false
@@ -34,19 +42,22 @@ import Combine
     private var lastVersion: String?
     private var lastExecutable: String?
     @Published private var refreshTrace: [String] = []
-    private enum RefreshTrigger: String { case explicit, automatic, timer, wake }
-    private(set) var nextRefreshAt: Date?
+    private enum RefreshTrigger: String { case explicit, automatic, timer, wake, clockChange }
+    private(set) var nextRefreshAt: ContinuousClock.Instant?
     private let fetch: @Sendable () async throws -> Snapshot
     private let now: @MainActor () -> Date
+    private let instant: @MainActor () -> ContinuousClock.Instant
     private let defaults: UserDefaults
     private let schedulingEnabled: Bool
 
     init(defaults: UserDefaults = .standard, schedulingEnabled: Bool = true,
          now: @escaping @MainActor () -> Date = Date.init,
+         instant: @escaping @MainActor () -> ContinuousClock.Instant = { .now },
          fetch: @escaping @Sendable () async throws -> Snapshot = AppServerClient.fetch) {
         self.defaults = defaults
         self.schedulingEnabled = schedulingEnabled
         self.now = now
+        self.instant = instant
         self.fetch = fetch
         let saved = defaults.integer(forKey: "refreshMinutes")
         interval = [1, 5, 15, 30].contains(saved) ? saved : 5
@@ -58,6 +69,9 @@ import Combine
         if schedulingEnabled {
             wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.refreshIfDue(trigger: .wake) }
+            }
+            clockObserver = NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.refreshIfDue(trigger: .clockChange) }
             }
         }
     }
@@ -76,6 +90,7 @@ import Combine
             return
         }
         timer?.invalidate()
+        nextRefreshAt = nil
         refreshing = true
         generation &+= 1
         let currentGeneration = generation
@@ -94,8 +109,6 @@ import Combine
                     recordRefresh("\(trigger.rawValue) discarded: cancelled/generation/stopping")
                     return
                 }
-                // Publish only a complete, coherently verified account/usage read.
-                snapshot = result
                 lastVerifiedAt = result.fetchedAt
                 if result.usage.hasKnownUsage { lastUsageAt = result.fetchedAt }
                 lastVersion = result.version
@@ -103,7 +116,12 @@ import Combine
                 lastClientError = nil
                 errorKey = nil
                 failures = 0
-                updateFreshness()
+                guard instant() < expiry(of: result) else {
+                    expireSnapshot()
+                    recordRefresh("\(trigger.rawValue) expired before publication")
+                    return
+                }
+                snapshot = result
                 scheduleFreshness()
                 recordRefresh("\(trigger.rawValue) accepted/published")
             } catch is CancellationError {
@@ -133,6 +151,8 @@ import Combine
         nextRefreshAt = nil
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
         wakeObserver = nil
+        if let clockObserver { NotificationCenter.default.removeObserver(clockObserver) }
+        clockObserver = nil
         cancelRefresh()
     }
     func waitForRefresh() async { await refreshTask?.value }
@@ -144,76 +164,90 @@ import Combine
         refreshIfDue(trigger: .automatic)
     }
     private func refreshIfDue(trigger: RefreshTrigger, firedAt: Date? = nil) {
+        guard !stopping else { return }
         updateFreshness()
+        // Run-loop timers deliver callbacks. Only elapsed time, including sleep, determines due work.
         let checkedAt = now()
-        let due = nextRefreshAt.map { checkedAt >= $0 } ?? false
-        let delta = nextRefreshAt.map { String(checkedAt.timeIntervalSince($0) * 1_000) } ?? "none"
-        // Capture the decision before publishing diagnostic changes. Recording
-        // must not turn an early callback into a due request through its own work.
-        recordRefresh("\(trigger.rawValue) \(due ? "due" : "not-due"); deltaMs=\(delta); deadline=\(diagnosticDate(nextRefreshAt)); fired=\(diagnosticDate(firedAt))", at: checkedAt)
-        guard due else {
-            // A native one-shot can fire just before the wall-clock deadline.
-            // Keep that deadline armed instead of losing automatic scheduling.
-            if trigger == .timer, timer?.isValid != true, let deadline = nextRefreshAt {
-                armTimer(for: deadline)
-            }
-            return
+        let delta = nextRefreshAt.map { $0.duration(to: instant()) }
+        let due = delta.map { $0 >= .zero } ?? false
+        let deltaMS = delta.map { String($0 / .milliseconds(1)) } ?? "none"
+        let deadline = delta.map { checkedAt.addingTimeInterval(-($0 / .seconds(1))) }
+        recordRefresh("\(trigger.rawValue) \(due ? "due" : "not-due"); deltaMs=\(deltaMS); deadline=\(diagnosticDate(deadline)); fired=\(diagnosticDate(firedAt))", at: checkedAt)
+        // Redeliver both outstanding deadlines relative to now after sleep or a clock adjustment.
+        // Expiry remains armed even when a refresh is already running.
+        let resync = trigger == .wake || trigger == .clockChange
+        if resync { scheduleFreshness() }
+        if due {
+            refresh(trigger: trigger)
+        } else if (resync || trigger == .timer), let deadline = nextRefreshAt {
+            armTimer(for: deadline)
         }
-        refresh(trigger: trigger)
     }
     private func schedule() {
-        timer?.invalidate()
-        guard !stopping else { return }
-        let deadline = now().addingTimeInterval(nextRefreshDelay)
+        guard !stopping, !refreshing else { return }
+        let deadline = instant() + .seconds(nextRefreshDelay)
         nextRefreshAt = deadline
         armTimer(for: deadline)
     }
-    private func armTimer(for deadline: Date) {
+    private func delay(until deadline: ContinuousClock.Instant) -> TimeInterval {
+        // Avoid spinning on native callbacks just shy of the deadline.
+        max(0.001, instant().duration(to: deadline) / .seconds(1))
+    }
+    private func armTimer(for deadline: ContinuousClock.Instant) {
+        timer?.invalidate()
         guard schedulingEnabled, !stopping, !refreshing else { return }
-        // A one-millisecond floor prevents a sub-resolution early callback loop;
-        // the due check still prevents any account read before the saved deadline.
-        let delay = max(0.001, deadline.timeIntervalSince(now()))
-        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+        pollArm &+= 1
+        let arm = pollArm
+        let timer = Timer(timeInterval: delay(until: deadline), repeats: false) { [weak self] _ in
             let firedAt = Date()
-            Task { @MainActor in self?.refreshIfDue(trigger: .timer, firedAt: firedAt) }
+            Task { @MainActor in
+                guard let self, !self.stopping else { return }
+                guard self.pollArm == arm, self.nextRefreshAt == deadline else {
+                    self.recordRefresh("timer ignored: superseded")
+                    return
+                }
+                self.refreshIfDue(trigger: .timer, firedAt: firedAt)
+            }
         }
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)
-        recordRefresh("scheduled deadline=\(diagnosticDate(nextRefreshAt)); fire=\(diagnosticDate(timer.fireDate))")
+        recordRefresh("scheduled deadline=\(diagnosticDate(projectedRefreshDate)); fire=\(diagnosticDate(timer.fireDate))")
+    }
+    private func expiry(of snapshot: Snapshot) -> ContinuousClock.Instant {
+        snapshot.acquiredAt + .seconds(interval * 60 + 30)
     }
     private func scheduleFreshness() {
         freshnessTimer?.invalidate()
         guard schedulingEnabled, !stopping, let snapshot else { return }
-        let delay = max(0.001, snapshot.fetchedAt.addingTimeInterval(Double(interval * 60 + 30)).timeIntervalSince(now()))
-        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+        expiryArm &+= 1
+        let arm = expiryArm
+        let timer = Timer(timeInterval: delay(until: expiry(of: snapshot)), repeats: false) { [weak self] _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, !self.stopping, self.expiryArm == arm else { return }
                 self.updateFreshness()
-                if self.snapshot != nil, self.freshnessTimer?.isValid != true {
-                    // Preserve the snapshot's original expiry after an early
-                    // one-shot callback; this only rearms local invalidation.
-                    self.scheduleFreshness()
-                }
+                if self.snapshot != nil { self.scheduleFreshness() }
             }
         }
         freshnessTimer = timer
         RunLoop.main.add(timer, forMode: .common)
     }
     func updateFreshness() {
-        guard snapshot != nil, isStale(at: now()) else { return }
+        if let snapshot, instant() >= expiry(of: snapshot) { expireSnapshot() }
+    }
+    private func expireSnapshot() {
         snapshot = nil
         freshnessTimer?.invalidate()
         lastClientError = nil
         errorKey = "Verified data has expired. Refresh to check the current account."
     }
-    func isStale(at date: Date) -> Bool {
+    var stale: Bool {
         guard let snapshot else { return lastVerifiedAt != nil }
-        return error != nil || date.timeIntervalSince(snapshot.fetchedAt) >= Double(interval * 60 + 30)
+        return error != nil || instant() >= expiry(of: snapshot)
     }
-    var stale: Bool { isStale(at: now()) }
     var visibleSnapshot: Snapshot? { stale ? nil : snapshot }
     var menuTitle: String {
         guard let snapshot = visibleSnapshot else { return refreshing ? "…" : "—" }
+        if let warning = localizer.mainWarning(snapshot.usage) { return warning.title }
         let values = snapshot.usage.main?.windows.map { $0.remaining.map { localizer.percent($0) } ?? "—" } ?? []
         return values.isEmpty ? "—" : values.joined(separator: " · ")
     }
@@ -221,11 +255,14 @@ import Combine
         guard let snapshot = visibleSnapshot else {
             return refreshing ? text("Checking current account usage") : error ?? text("Usage unavailable")
         }
+        let warning = localizer.mainWarning(snapshot.usage)
         let windows = snapshot.usage.main?.windows ?? []
         let details = windows.map { window in
-            "\(localizer.windowLabel(window)): \(window.remaining.map { localizer.format("%@ remaining", localizer.percent($0)) } ?? text("unavailable"))"
+            let value = window.remaining == nil ? text("unavailable") : localizer.remaining(window, restricted: warning != nil)
+            return "\(localizer.windowLabel(window)): \(value)"
         }.joined(separator: "; ")
-        let values = details.isEmpty ? text("No rate-limit windows reported; usage unavailable") : details
+        let measurement = details.isEmpty ? text("No rate-limit windows reported; usage unavailable") : details
+        let values = [warning?.detail, measurement].compactMap { $0 }.joined(separator: ". ")
         return refreshing ? localizer.format("Refreshing; previous verified data. %@", values) : values
     }
     var planTitle: String? {
@@ -261,8 +298,11 @@ import Combine
         // process-local entries; never persist, transmit or include server data.
         refreshTrace = Array((refreshTrace + ["\(diagnosticDate(date ?? now())) \(event)"]).suffix(12))
     }
+    private var projectedRefreshDate: Date? {
+        nextRefreshAt.map { now().addingTimeInterval(instant().duration(to: $0) / .seconds(1)) }
+    }
     var refreshDiagnostics: String {
-        "interval=\(interval)m; inFlight=\(refreshing); armed=\(timer?.isValid ?? false); next=\(diagnosticDate(nextRefreshAt)); failures=\(failures); backoff=\(nextRefreshDelay)s\n" + refreshTrace.joined(separator: "\n")
+        "interval=\(interval)m; inFlight=\(refreshing); armed=\(timer?.isValid ?? false); next=\(diagnosticDate(projectedRefreshDate)); failures=\(failures); backoff=\(nextRefreshDelay)s\n" + refreshTrace.joined(separator: "\n")
     }
     var supportDiagnostics: String {
         // Build only on explicit copy. Omit all account metadata, usage values

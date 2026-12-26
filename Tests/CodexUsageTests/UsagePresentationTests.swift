@@ -26,7 +26,7 @@ import CodexCore
     }
     func testActualPopoverAndWindowSizingOverflowDisclosureAndStableTicks() async throws {
         let gate = FetchGate(); let clock = UsageStoreTests.Clock()
-        let store = try isolatedUsageStore(gate, testCase: self, now: { clock.date })
+        let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
         defer { store.shutdown() }
         let bar = UsageTouchBarController(store: store, presenter: FakeTouchBarPresenter(), observeWorkspace: false)
         defer { bar.shutdown() }
@@ -51,7 +51,7 @@ import CodexCore
                 let data = try JSONSerialization.data(withJSONObject: ["rateLimitsByLimitId": buckets])
                 let json = try XCTUnwrap(String(data: data, encoding: .utf8))
                 store.refresh(); await gate.waitForStart()
-                await gate.finish(.success(try UsageStoreTests().snapshot(fetchedAt: clock.date, usageJSON: json))); await store.waitForRefresh()
+                await gate.finish(.success(try UsageStoreTests().snapshot(clock: clock, usageJSON: json))); await store.waitForRefresh()
                 panel.resizeIfNeeded(); popContent.resizeIfNeeded()
                 window.setContentSize(panel.preferredContentSize)
                 pop.contentSize = popContent.preferredContentSize
@@ -66,7 +66,7 @@ import CodexCore
                     try capture(panel.view, name: "container-\(language.rawValue)-\(count)-\(dark ? "dark" : "light")")
                 }
                 let before = panel.resizeCount
-                clock.date.addTimeInterval(1); store.updateFreshness(); panel.resizeIfNeeded()
+                clock.advance(1); store.updateFreshness(); panel.resizeIfNeeded()
                 XCTAssertEqual(panel.resizeCount, before)
                 panel.presentation.details = true; panel.resizeIfNeeded()
                 XCTAssertGreaterThan(panel.resizeCount, before)

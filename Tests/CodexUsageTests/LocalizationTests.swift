@@ -250,16 +250,23 @@ import CodexCore
     func testClockAndLocaleInvalidationPreservesVerifiedStateAndScheduling() async throws {
         let gate = FetchGate()
         let clock = UsageStoreTests.Clock()
-        let store = try isolatedUsageStore(gate, testCase: self, now: { clock.date })
+        let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
         defer { store.shutdown() }
         store.refresh(); await gate.waitForStart()
-        let snapshot = try UsageStoreTests().snapshot(fetchedAt: clock.date)
+        let snapshot = try UsageStoreTests().snapshot(clock: clock, usageJSON:
+            #"{"rateLimits":{"primary":{"usedPercent":17,"resetsAt":1800000000}}}"#)
         await gate.finish(.success(snapshot)); await store.waitForRefresh()
         let next = store.nextRefreshAt
+        let reset = try XCTUnwrap(store.visibleSnapshot?.usage.main?.primary?.resetDate)
+        let utc = Localizer(language: .en, timeZone: try XCTUnwrap(TimeZone(secondsFromGMT: 0)))
+        let east = Localizer(language: .en, timeZone: try XCTUnwrap(TimeZone(secondsFromGMT: 7200)))
+        XCTAssertNotEqual(utc.compactReset(reset), east.compactReset(reset))
+        XCTAssertNotEqual(utc.time(snapshot.fetchedAt), east.time(snapshot.fetchedAt))
         var notifications = 0
         let observer = store.objectWillChange.sink { notifications += 1 }
         store.refreshPresentationLocale()
         XCTAssertEqual(notifications, 1)
+        XCTAssertEqual(store.visibleSnapshot?.usage.main?.primary?.resetDate, reset)
         XCTAssertEqual(store.snapshot?.fetchedAt, snapshot.fetchedAt)
         XCTAssertEqual(store.visibleSnapshot?.plan, snapshot.plan)
         XCTAssertEqual(store.lastVerifiedAt, snapshot.fetchedAt)
@@ -280,7 +287,7 @@ import CodexCore
     }
     func testAllLanguageChoicesPreserveFailureBackoffAndAccountFetchBoundary() async throws {
         let gate = FetchGate(); let clock = UsageStoreTests.Clock()
-        let store = try isolatedUsageStore(gate, testCase: self, now: { clock.date })
+        let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
         defer { store.shutdown() }
         for _ in 0..<3 {
             store.refresh(); await gate.waitForStart()
@@ -319,16 +326,16 @@ import CodexCore
     }
     func testSchedulingRemainsCompletionAnchoredAndIntervalChangeReschedules() async throws {
         let gate = FetchGate(); let clock = UsageStoreTests.Clock()
-        let store = try isolatedUsageStore(gate, testCase: self, now: { clock.date })
+        let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
         defer { store.shutdown() }
         store.refresh(); await gate.waitForStart()
-        clock.date.addTimeInterval(20)
-        await gate.finish(.success(try UsageStoreTests().snapshot(fetchedAt: clock.date)))
+        clock.advance(20)
+        await gate.finish(.success(try UsageStoreTests().snapshot(clock: clock)))
         await store.waitForRefresh()
-        XCTAssertEqual(store.nextRefreshAt, clock.date.addingTimeInterval(300))
+        XCTAssertEqual(store.nextRefreshAt, clock.instant + .seconds(300))
         for interval in [1, 5, 15, 30] {
             store.interval = interval
-            XCTAssertEqual(store.nextRefreshAt, clock.date.addingTimeInterval(Double(interval * 60)))
+            XCTAssertEqual(store.nextRefreshAt, clock.instant + .seconds(Double(interval * 60)))
         }
         let count = await gate.calls; XCTAssertEqual(count, 1)
     }

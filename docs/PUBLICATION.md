@@ -4,8 +4,8 @@ QuotaTile has a four-icon source build and a fixed-icon Apple silicon download.
 Both use the same Codex client and twelve language resources. The fixed package
 uses Midnight, targets macOS 14.0 or later and has its own preferences and login
 registration. See the
-[1.5.7 (23) checksum and opening instructions](../README.md#download-and-first-opening)
-and the [versioned release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.7)
+[1.5.8 (24) checksum and opening instructions](../README.md#download-and-first-opening)
+and the [planned release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8)
 for the unnotarized ZIP and matching checksum file.
 
 ## Local packages
@@ -42,7 +42,7 @@ its own permanent folder. Check which copy you opened before changing
 For a manual update to the **same fixed edition**, quit it first, keep a
 backup and replace only the intended app at its usual path. Reopen that copy
 and verify your settings and **Launch at Login** choice. Cancel any unexpected
-replacement prompt. Installation and upgrades have not been tested for 1.5.7.
+replacement prompt. Installation and upgrades have not been tested for 1.5.8.
 
 Keep one working copy of the fixed release. A per-user lock prevents
 simultaneous fixed copies from showing duplicate menu items or fetching usage.
@@ -87,8 +87,8 @@ Keep the [MIT license](../LICENSE) and
 The ad-hoc route uses the fixed arm64 bundle without an Apple Developer
 membership or notarization. Its signature checks code integrity.
 
-For 1.5.7 (23), use a fresh, isolated source folder named
-`QuotaTile` with Xcode 27.2 (27B52) and Swift 6.4.2 on Apple silicon. SwiftPM
+The 1.5.8 (24) build used a fresh, isolated source folder named
+`QuotaTile` with Xcode 27.3 (27C47) and Swift 6.4.4 on Apple silicon. SwiftPM
 uses the source folder name in the translation bundle identifier. The fixed
 builder links `CodexUsage` with `-Xlinker -S` to omit the debug map and its
 build paths before signing.
@@ -160,6 +160,21 @@ Stop on an integrity failure, a damage or malware detection alert, an
 unavailable app-specific exception, an ambiguous process or an unexpected
 change to the installed app or login association. Keep system-wide security
 settings in place.
+
+### What was checked for 1.5.8 (24)
+
+On one Apple silicon Mac running macOS 27.3, the locally extracted ZIP
+matched the fixed Midnight build, including the executable, resources,
+file modes and ad hoc signature. The usage window showed a fresh measurement,
+an account check, local reset times and an available reset count. The shorter
+footer and the version and links in Settings → About were present. The
+process exited after Quit. The existing login item kept its original path.
+
+No credit balance or restriction appeared in that session. Synthetic tests
+covered those states. The documentation images use native views with
+sample data and simulated services. The live check did not independently
+compare values with the server or test the menu popover, downloaded opening,
+installation, upgrades, startup at login, other Macs or physical Touch Bar use.
 
 ### What was checked for 1.5.7 (23)
 

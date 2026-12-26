@@ -30,6 +30,7 @@ import SwiftUI
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 360).padding(.top, 8)
+                projectLinks
                 Divider().frame(maxWidth: 180).padding(.vertical, 4)
                 Button(store.text(copied ? "Copied" : "Copy Diagnostics")) {
                     copied = store.copySupportDiagnostics()
@@ -41,5 +42,17 @@ import SwiftUI
             .frame(maxWidth: .infinity)
             .padding(32)
         }
+    }
+
+    var projectLinks: some View {
+        HStack(spacing: 18) {
+            if let url = AppInfo.privacyURL {
+                Link(store.text("Privacy"), destination: url).help(url.absoluteString)
+            }
+            if let url = AppInfo.securityURL {
+                Link(store.text("Security"), destination: url).help(url.absoluteString)
+            }
+        }
+        .font(.callout)
     }
 }

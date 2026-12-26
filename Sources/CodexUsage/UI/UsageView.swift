@@ -72,14 +72,24 @@ struct UsageDataView: View {
     @ObservedObject var store: UsageStore
     @ObservedObject var presentation: UsagePresentationState
 
-    static func creditRowText(_ credits: Credits, localizer: Localizer) -> (label: String, detail: String?) {
+    static func creditRowText(_ credits: Credits, localizer: Localizer, restricted: Bool = false) -> (label: String, detail: String?) {
         let label = localizer.text("Credits")
         if credits.unlimited == true { return (label, localizer.text("Unlimited")) }
-        guard let balance = credits.balance else { return (label, localizer.text("Available")) }
-        if let remaining = localizer.creditsRemaining(balance) {
+        if let balance = credits.balance, let remaining = localizer.creditsRemaining(balance) {
             return (remaining, nil)
         }
-        return (label, balance)
+        if restricted { return (label, localizer.text("Balance unknown")) }
+        return (label, credits.balance ?? localizer.text("Available"))
+    }
+
+    private func warning(_ message: String) -> some View {
+        Label {
+            Text(message).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+        }
+        .font(.callout.weight(.medium))
+        .accessibilityLabel(message)
     }
 
     var body: some View {
@@ -96,39 +106,46 @@ struct UsageDataView: View {
                 if store.refreshing { ProgressView().controlSize(.small).accessibilityLabel(store.text("Refreshing usage")) }
             }
             if let snapshot = store.visibleSnapshot {
+                let included = store.localizer.includedWarning(snapshot.usage)
                 if store.refreshing {
                     Label(store.text("Refreshing — previous verified data"), systemImage: "arrow.clockwise").font(.caption).foregroundStyle(.secondary)
                 }
+                if let included { warning(included) }
                 ForEach(snapshot.usage.buckets, id: \.id) { bucket in
+                    let spending = store.localizer.spendingWarning(bucket.value)
+                    let restricted = included != nil || spending != nil
                     VStack(alignment: .leading, spacing: 10) {
                         if snapshot.usage.buckets.count > 1 {
                             Text(bucket.value.limitName ?? bucket.id).font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
                         }
+                        if let spending { warning(spending) }
                         if bucket.value.windows.isEmpty { Text(store.text("No rate-limit windows reported. Usage is unavailable.")).font(.callout).foregroundStyle(.secondary) }
                         ForEach(Array(bucket.value.windows.enumerated()), id: \.offset) { _, window in
+                            let measurement = store.localizer.remaining(window, restricted: restricted)
                             VStack(alignment: .leading, spacing: 4) {
                                 ViewThatFits(in: .horizontal) {
                                     HStack {
                                         Text(store.localizer.windowLabel(window))
                                         Spacer(minLength: 8)
-                                        Text(store.localizer.remaining(window)).monospacedDigit().fixedSize()
+                                        Text(measurement).monospacedDigit().fixedSize()
                                     }
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(store.localizer.windowLabel(window))
-                                        Text(store.localizer.remaining(window)).monospacedDigit()
+                                        Text(measurement).monospacedDigit()
                                     }
                                 }.font(.subheadline)
                                 if let remaining = window.remaining {
                                     let severity = UsageSeverity(remaining: remaining)
+                                    let reading = "\(store.localizer.windowLabel(window)), \(measurement)\(severity.accessibilitySuffix(store: store))"
                                     UsageProgressRail(remaining: remaining,
-                                        accessibilityText: "\(store.localizer.windowLabel(window)), \(store.localizer.remaining(window))\(severity.accessibilitySuffix(store: store))")
+                                        accessibilityText: [included, spending, reading].compactMap { $0 }.joined(separator: ". "))
                                 }
                                 Text(window.resetDate.map { store.localizer.format("Reset: %@", store.localizer.compactReset($0)) } ?? store.text("Reset unavailable"))
                                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         if let credits = bucket.value.credits, credits.visible {
-                            let row = Self.creditRowText(credits, localizer: store.localizer)
+                            let row = Self.creditRowText(credits, localizer: store.localizer, restricted: restricted)
                             HStack {
                                 Label {
                                     Text(row.label).fixedSize(horizontal: false, vertical: true)
@@ -142,13 +159,15 @@ struct UsageDataView: View {
                             }.font(.caption)
                         }
                         if let reached = bucket.value.rateLimitReachedType {
-                            Text(store.localizer.format("Reported limit status: %@", reached)).font(.caption).foregroundStyle(.secondary)
+                            Text(store.localizer.limitStatus(reached)).font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
                 if snapshot.usage.buckets.isEmpty { Text(store.text("No rate-limit windows reported. Usage is unavailable.")).font(.callout).foregroundStyle(.secondary) }
-                if let count = snapshot.usage.rateLimitResetCredits?.availableCount {
-                    Label(store.localizer.format("Available reset credits: %@", count.formatted(.number.locale(store.localizer.locale))), systemImage: "clock.arrow.circlepath").font(.caption)
+                if let resets = store.localizer.availableResets(snapshot.usage.rateLimitResetCredits) {
+                    Label(resets, systemImage: "clock.arrow.circlepath")
+                        .font(.caption).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if store.lastUsageAt != nil || store.lastVerifiedAt != nil {
@@ -188,7 +207,6 @@ struct UsageFooterView: View {
                 iconButton("Quit", symbol: "power") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
             }
             .modifier(NativeUsageButtonStyle())
-            Text(AppInfo.display).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }.font(.caption).labelStyle(.titleAndIcon)
     }
     private func iconButton(_ key: String, symbol: String, action: @escaping () -> Void) -> some View {

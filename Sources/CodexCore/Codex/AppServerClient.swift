@@ -22,12 +22,13 @@ public enum AppServerClient {
         let version = try version(of: url)
         let connection = try StdioProcess(url: url, arguments: ["app-server", "--stdio", "-c", "analytics.enabled=false", "-c", "otel.exporter=\"none\"", "-c", "otel.trace_exporter=\"none\""])
         defer { connection.close() }
-        let clientVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.7"
+        let clientVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.8"
         _ = try connection.request(id: 1, method: "initialize", params: ["clientInfo": ["name": "personal_codex_usage", "title": "QuotaTile", "version": clientVersion], "capabilities": ["experimentalApi": false, "requestAttestation": false]])
         try connection.send(["method": "initialized"])
         return try SnapshotReader.read(executable: url.path, version: version,
                                        generation: { connection.accountGeneration },
                                        finishRead: connection.observePendingNotifications,
+                                       verifiedAt: connection.checkedInstant,
                                        request: connection.request)
     }
     public static func version(of url: URL) throws -> String {
@@ -38,6 +39,7 @@ public enum AppServerClient {
         // Only accept the expected public version format, never arbitrary child output.
         guard value.hasPrefix("codex-cli "), value.count < 100,
               value.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || " .-_+".contains($0)) }) else { throw ClientError.unsupported }
+        try process.checkedInstant()
         return value
     }
 }
@@ -47,14 +49,17 @@ final class StdioProcess {
     private let input = Pipe()
     private let output = Pipe()
     private var buffer = Data()
-    private let deadline: TimeInterval
+    private let instant: () -> ContinuousClock.Instant
+    private let deadline: ContinuousClock.Instant
     private var closed = false
     private var launched = false
     private(set) var accountGeneration: UInt64 = 0
     var processIdentifier: Int32 { process.processIdentifier }
-    init(url: URL, arguments: [String], timeout: TimeInterval = 25) throws {
+    init(url: URL, arguments: [String], timeout: TimeInterval = 25,
+         instant: @escaping () -> ContinuousClock.Instant = { .now }) throws {
         try Task.checkCancellation()
-        deadline = ProcessInfo.processInfo.systemUptime + timeout
+        self.instant = instant
+        deadline = instant() + .seconds(timeout)
         process.executableURL = url
         process.arguments = arguments
         process.currentDirectoryURL = URL(fileURLWithPath: "/")
@@ -82,8 +87,16 @@ final class StdioProcess {
         if launched { process.waitUntilExit() }
         try? output.fileHandleForReading.close()
     }
-    func send(_ object: [String: Any]) throws {
+    // One sleep-inclusive deadline from process startup through snapshot acceptance.
+    @discardableResult
+    func checkedInstant() throws -> ContinuousClock.Instant {
         try Task.checkCancellation()
+        let now = instant()
+        guard now < deadline else { throw ClientError.timeout }
+        return now
+    }
+    func send(_ object: [String: Any]) throws {
+        try checkedInstant()
         var data = try JSONSerialization.data(withJSONObject: object); data.append(10)
         do { try input.fileHandleForWriting.write(contentsOf: data) } catch { throw ClientError.terminated }
     }
@@ -98,8 +111,7 @@ final class StdioProcess {
     // This is an observation boundary, not an atomic backend identity guarantee.
     func observePendingNotifications() throws {
         while true {
-            try Task.checkCancellation()
-            guard ProcessInfo.processInfo.systemUptime < deadline else { throw ClientError.timeout }
+            try checkedInstant()
             if buffer.isEmpty {
                 var descriptor = pollfd(fd: output.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0)
                 let status = poll(&descriptor, 1, 0)
@@ -111,22 +123,27 @@ final class StdioProcess {
         }
     }
     func line() throws -> Data {
+        // A prior call may have left complete lines. Within this call only scan new bytes.
+        var scanned = 0
         while true {
-            try Task.checkCancellation()
-            guard ProcessInfo.processInfo.systemUptime < deadline else { throw ClientError.timeout }
-            if let newline = buffer.firstIndex(of: 10) {
+            try checkedInstant()
+            if let newline = buffer.dropFirst(scanned).firstIndex(of: 10) {
                 let value = Data(buffer[..<newline]); buffer.removeSubrange(...newline)
+                try checkedInstant()
                 return value
             }
+            scanned = buffer.count
+            // The line delimiter must fit too. Leave any later line in the pipe at the cap.
+            let room = 2 * 1024 * 1024 - scanned
+            guard room > 0 else { throw ClientError.malformed }
             var descriptor = pollfd(fd: output.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0)
             let status = poll(&descriptor, 1, 100)
             if status < 0 { if errno == EINTR { continue }; throw ClientError.terminated }
             if status == 0 { continue }
-            var bytes = [UInt8](repeating: 0, count: 8192)
+            var bytes = [UInt8](repeating: 0, count: min(8192, room))
             let count = Darwin.read(descriptor.fd, &bytes, bytes.count)
             guard count > 0 else { throw ClientError.terminated }
             buffer.append(contentsOf: bytes.prefix(count))
-            guard buffer.count <= 2 * 1024 * 1024 else { throw ClientError.malformed }
         }
     }
 }

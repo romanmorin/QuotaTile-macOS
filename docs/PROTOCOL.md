@@ -19,13 +19,22 @@ Requests use unique numeric IDs for the lifetime of the process. A reply
 matches only its numeric ID. Boolean IDs and unrelated replies never fulfill a
 pending request. Every `account/updated` notification invalidates the current
 attempt, including during startup. The client makes at most three attempts within
-the original 25-second deadline. Sparse usage notifications are ignored.
+the original 25-second deadline. This includes initialization, time asleep and
+the final notification check. A reply still awaiting verification when the
+deadline expires cannot become a fresh reading. Sparse usage notifications
+are ignored.
 
 The opening and closing account reads must agree on type, plan and nullable
-email. Email is compared transiently and discarded. A known plan disagreement
-with the primary usage bucket also invalidates the snapshot. The protocol does
-not supply a shared transaction identifier. An unobservable account or
-same-email workspace change can escape detection.
+email. When either response supplies a top-level `userId`, both must supply
+the same nonblank string. Compare the decoded value exactly, without trimming,
+case folding or Unicode normalization. Missing and null both mean unavailable.
+If both IDs are unavailable, the other checks still apply. QuotaTile discards
+email and user ID after comparison. The usage response's `accountId` identifies
+an account or workspace and is never compared to `userId`.
+
+A known plan disagreement with the primary usage bucket also invalidates the
+snapshot. The reads do not share a transaction identifier. A same-user
+workspace change or an unobserved switch away and back can escape detection.
 
 ## Quota and time data
 
@@ -33,6 +42,17 @@ same-email workspace change can escape detection.
   comes first if present, with others sorted by ID. Absent, null or empty maps
   use legacy `rateLimits`. The menu and Touch Bar use the first bucket; the
   popover can show all buckets.
+- When the response says `ordinaryUsageAllowed: false`, QuotaTile warns
+  that included usage is blocked. A bucket's `spendControlReached: true`
+  reports a spending limit for that bucket only. Both warnings can apply,
+  even without windows. Neither establishes whether other paid use is possible.
+  The menu and Touch Bar replace the percentage with a warning for included
+  usage or the first bucket's spending limit. The panel retains the measured
+  unused percentage for affected windows alongside the warnings.
+- Missing or null flags give no decision. Each verified read stands on its
+  own. Balances, unused quota and reset times never prove permission or
+  recovery. A reported `rateLimitReachedType` is separate context. Only
+  recognized reasons get specific labels. Other strings get a generic label.
 - Each bucket may contain primary and secondary windows. A finite
   `usedPercent` from 0 to 100 yields remaining percentage. Missing or invalid
   percentages stay unavailable. Window labels derive from the duration and
@@ -40,9 +60,12 @@ same-email workspace change can escape detection.
   the Mac’s time zone and use its clock preference. An elapsed reset cannot
   confirm that usage is available again.
 - Credits may include `hasCredits`, `unlimited` and a string `balance`.
-  Plain decimal balances are formatted for display without rounding. Unknown,
-  unavailable and unlimited values retain their own presentation. If present,
-  reset-credit summaries supply a count only. QuotaTile never consumes them.
+  Plain decimal balances are formatted for display without rounding. Under
+  a restriction, a visible credit row without a recognized balance shows
+  an unknown balance unless the credits are explicitly unlimited.
+  `rateLimitResetCredits.availableCount` reports available usage limit resets
+  separately from the balance and scheduled reset times. Zero is shown, a
+  missing or null count is omitted, and QuotaTile never uses a reset.
 - Plan strings describe the response. Known values have readable labels,
   including Pro and Pro (Max), and unknown values can pass through. The
   application does not derive pricing, entitlement or permission from these

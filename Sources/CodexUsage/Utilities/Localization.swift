@@ -125,8 +125,35 @@ struct Localizer {
         if minutes == 10080 { return text("Weekly limit") }
         return minutes % 60 == 0 ? format("%ld-hour limit", minutes / 60) : format("%ld-minute limit", minutes)
     }
-    func remaining(_ window: RateWindow) -> String {
-        window.remaining.map { format("%@ remaining", percent($0)) } ?? text("Unavailable")
+    func remaining(_ window: RateWindow, restricted: Bool = false) -> String {
+        window.remaining.map { format(restricted ? "%@ unused" : "%@ remaining", percent($0)) } ?? text("Unavailable")
+    }
+    func availableResets(_ summary: ResetCredits?) -> String? {
+        guard let count = summary?.availableCount else { return nil }
+        return format("Available usage limit resets: %@", count.formatted(.number.locale(locale)))
+    }
+    func includedWarning(_ usage: UsageResponse) -> String? {
+        usage.ordinaryUsageAllowed == false ? text("Included usage blocked") : nil
+    }
+    func spendingWarning(_ bucket: RateBucket?) -> String? {
+        bucket?.spendControlReached == true ? text("Spending limit reached") : nil
+    }
+    func mainWarning(_ usage: UsageResponse) -> (title: String, detail: String)? {
+        switch (includedWarning(usage), spendingWarning(usage.main)) {
+        case let (included?, spending?): ("⚠︎ " + text("Plan + cap"), "\(included). \(spending)")
+        case let (included?, nil): ("⚠︎ " + text("Plan limited"), included)
+        case let (nil, spending?): ("⚠︎ " + text("Spend cap"), spending)
+        case (nil, nil): nil
+        }
+    }
+    func limitStatus(_ reason: String) -> String {
+        let label = switch reason {
+        case "rate_limit_reached": text("Rate limit reached")
+        case "workspace_owner_credits_depleted", "workspace_member_credits_depleted": text("Workspace credits depleted")
+        case "workspace_owner_usage_limit_reached", "workspace_member_usage_limit_reached": text("Workspace usage limit reached")
+        default: text("Unrecognized status")
+        }
+        return format("Reported limit status: %@", label)
     }
     func creditsRemaining(_ balance: String) -> String? {
         let sign = balance.first
@@ -256,4 +283,6 @@ enum AppInfo {
         return "\(version) (\(build))"
     }
     static let officialUsageURL = URL(string: "https://chatgpt.com/codex/settings/usage")
+    static let privacyURL = URL(string: "https://github.com/romanmorin/QuotaTile-macOS/blob/main/PRIVACY.md")
+    static let securityURL = URL(string: "https://github.com/romanmorin/QuotaTile-macOS/blob/main/SECURITY.md")
 }

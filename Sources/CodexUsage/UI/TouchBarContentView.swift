@@ -21,6 +21,9 @@ struct TouchBarContentView: NSViewRepresentable {
     }
     required init?(coder: NSCoder) { nil }
     override func accessibilityLabel() -> String? {
+        if let usage = store.visibleSnapshot?.usage, store.localizer.mainWarning(usage) != nil {
+            return "QuotaTile. \(store.statusDescription)"
+        }
         let windows = store.visibleSnapshot?.usage.main?.windows ?? []
         return (["QuotaTile", store.statusDescription] + windows.map { store.localizer.remaining($0) }).joined(separator: ". ")
     }
@@ -30,6 +33,10 @@ struct TouchBarContentView: NSViewRepresentable {
         return subviews.filter { !$0.isHidden }
     }
     func updateContent() {
+        if let usage = store.visibleSnapshot?.usage, let warning = store.localizer.mainWarning(usage) {
+            update([], unavailable: "⚠︎ " + warning.detail, compactUnavailable: warning.title)
+            return
+        }
         let windows = store.visibleSnapshot?.usage.main?.windows ?? []
         pageLabel = store.text("Next usage window")
         update(windows.map { window in

@@ -32,6 +32,57 @@ final class SnapshotReaderTests: XCTestCase {
         let changed = Data(#"{"account":{"type":"chatgpt","planType":"prolite","email":"second@example.invalid"}}"#.utf8)
         XCTAssertThrowsError(try read(after: changed)) { XCTAssertEqual(($0 as? ClientError)?.localizedDescription, ClientError.accountChanged.localizedDescription) }
     }
+    private func account(userID: Any?, email: Any = NSNull()) throws -> Data {
+        let fields: [String: Any] = ["type": "chatgpt", "planType": "prolite", "email": email]
+        var result: [String: Any] = ["account": fields, "requiresOpenaiAuth": true]
+        result["userId"] = userID
+        return try JSONSerialization.data(withJSONObject: result)
+    }
+    private func assertAccountChanged(_ before: Data, _ after: Data, line: UInt = #line) {
+        XCTAssertThrowsError(try read(before: before, after: after), line: line) {
+            guard case .accountChanged? = $0 as? ClientError else { return XCTFail("Expected accountChanged", line: line) }
+        }
+    }
+    func testUserIDMustMatchWithNullOrUnchangedEmail() throws {
+        for email: Any in [NSNull(), "same@example.invalid"] {
+            let first = try account(userID: "fixture-A", email: email)
+            XCTAssertEqual(try read(before: first, after: first).usage.main?.primary?.remaining, 60)
+            assertAccountChanged(first, try account(userID: "fixture-B", email: email))
+        }
+        assertAccountChanged(try account(userID: "same"), try account(userID: "same", email: "other@example.invalid"))
+    }
+    func testUserIDIsOpaqueAndIndependentOfUsageAccountID() throws {
+        let first = try account(userID: "fixture-A")
+        let after = Data(#"{"userId":"fixture-\u0041","account":{"type":"chatgpt","planType":"prolite","email":null,"userId":"ignored"},"future":1}"#.utf8)
+        let limits = Data(#"{"accountId":"other-workspace","rateLimits":{"primary":{"usedPercent":25}}}"#.utf8)
+        XCTAssertEqual(try read(before: first, usageData: limits, after: after).usage.main?.primary?.remaining, 75)
+        assertAccountChanged(first, try account(userID: "fixture-a"))
+        assertAccountChanged(first, try account(userID: "fixture-A "))
+        assertAccountChanged(try account(userID: "\u{E9}"), try account(userID: "e\u{301}"))
+    }
+    func testUserIDLegacyFallbackRequiresBothUnavailable() throws {
+        let known = try account(userID: "fixture-A")
+        let unavailable = try [account(userID: nil), account(userID: NSNull())]
+        for first in unavailable {
+            for last in unavailable {
+                XCTAssertEqual(try read(before: first, after: last).plan, "prolite")
+            }
+            assertAccountChanged(known, first)
+            assertAccountChanged(first, known)
+        }
+    }
+    func testMalformedUserIDOnEitherReadFailsClosed() throws {
+        let valid = try account(userID: "fixture-A")
+        let invalid: [Any] = ["", " \t\r\n", "\u{00A0}\u{2003}", 17, false, ["fixture-A"], ["id": "fixture-A"]]
+        for value in invalid {
+            let bad = try account(userID: value)
+            for (first, last) in [(bad, valid), (valid, bad), (bad, bad)] {
+                XCTAssertThrowsError(try read(before: first, after: last)) {
+                    guard case .malformed? = $0 as? ClientError else { return XCTFail("Expected malformed") }
+                }
+            }
+        }
+    }
     func testSignOutDuringUsageRejected() { XCTAssertThrowsError(try read(after: Data(#"{"account":null}"#.utf8))) }
     func testMismatchedUsagePlanRejected() {
         XCTAssertThrowsError(try read(usageData: Data(#"{"rateLimits":{"planType":"other"}}"#.utf8)))
@@ -117,7 +168,9 @@ final class SnapshotReaderTests: XCTestCase {
         var generation: UInt64 = 0
         var finishes = 0
         var calls = 0
-        _ = try SnapshotReader.read(executable: "/test", version: "test", generation: { generation }, finishRead: {
+        var finalDrain = ContinuousClock.now
+        let result = try SnapshotReader.read(executable: "/test", version: "test", generation: { generation }, finishRead: {
+            finalDrain = .now
             finishes += 1
             if finishes == 1 { generation += 1 }
         }) { _, method, _ in
@@ -126,6 +179,8 @@ final class SnapshotReaderTests: XCTestCase {
         }
         XCTAssertEqual(finishes, 2)
         XCTAssertEqual(calls, 6)
+        XCTAssertGreaterThanOrEqual(result.acquiredAt, finalDrain)
+        XCTAssertLessThanOrEqual(result.acquiredAt, .now)
     }
     func testRepeatedInvalidationFailsClosedAfterThreeAttempts() {
         var generation: UInt64 = 0

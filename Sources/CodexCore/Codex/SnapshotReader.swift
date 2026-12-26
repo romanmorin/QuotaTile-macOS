@@ -1,11 +1,11 @@
 import Foundation
 
-// Bracket usage with metadata reads. Known account metadata (including any email) is
-// compared transiently and never retained in Snapshot, diagnostics or logs.
+// Bracket usage with metadata reads. Email and user ID stay out of the snapshot.
 enum SnapshotReader {
     static func read(executable: String, version: String,
                      generation: () -> UInt64 = { 0 },
                      finishRead: () throws -> Void = {},
+                     verifiedAt: () throws -> ContinuousClock.Instant = { .now },
                      request: (Int, String, [String: Any]) throws -> Data) throws -> Snapshot {
         var nextID = 2
         func read(_ method: String, _ params: [String: Any]) throws -> Data {
@@ -31,18 +31,27 @@ enum SnapshotReader {
             guard try accountData(before) == accountData(after) else { throw ClientError.accountChanged }
             if let accountPlan = account.planType, let usagePlan = usage.main?.planType,
                accountPlan != usagePlan { throw ClientError.accountChanged }
-            return Snapshot(account: account, usage: usage, fetchedAt: Date(), executable: executable, version: version)
+            // Check the deadline after verification and use that same instant for expiry.
+            return Snapshot(account: account, usage: usage, fetchedAt: Date(), acquiredAt: try verifiedAt(),
+                            executable: executable, version: version)
         }
         throw ClientError.accountChanged
     }
     private static func accountData(_ data: Data) throws -> Data {
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let account = object["account"] else { throw ClientError.malformed }
         if account is NSNull { return Data("null".utf8) }
         guard let fields = account as? [String: Any] else { throw ClientError.malformed }
         // Additive fields may change independently (e.g. server timestamps).
         // Compare only the currently documented identity and plan fields.
-        let comparable = Dictionary(uniqueKeysWithValues: ["type", "planType", "email"].map { ($0, fields[$0] ?? NSNull()) })
+        var comparable = Dictionary(uniqueKeysWithValues: ["type", "planType", "email"].map { ($0, fields[$0] ?? NSNull()) })
+        if let raw = object["userId"], !(raw is NSNull) {
+            guard let userID = raw as? String, !userID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw ClientError.malformed
+            }
+            // Compare the original ID bytes. Missing and null both omit this key.
+            comparable["userId"] = userID
+        }
         return try JSONSerialization.data(withJSONObject: comparable, options: [.sortedKeys])
     }
 }
