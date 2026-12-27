@@ -5,7 +5,7 @@ Both use the same Codex client and twelve language resources. The fixed package
 uses Midnight, targets macOS 14.0 or later and has its own preferences and login
 registration. See the
 [1.5.8 (24) checksum and opening instructions](../README.md#download-and-first-opening)
-and the [planned release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8)
+and the [1.5.8 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8)
 for the unnotarized ZIP and matching checksum file.
 
 ## Local packages

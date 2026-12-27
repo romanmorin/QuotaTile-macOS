@@ -6,7 +6,7 @@
 
 <p align="center">Apple silicon · macOS 14 or later · <a href="#codex-installation">Signed-in Codex installation</a></p>
 
-<p align="center"><strong><a href="https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8">Download 1.5.8</a></strong> · <a href="#download-and-first-opening">Verify and open</a> · <a href="#privacy-and-permissions">Privacy</a> · <a href="#build-from-source">Build from source</a></p>
+<p align="center"><strong><a href="https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8">Download 1.5.8</a></strong> · <a href="#download-and-first-opening">Verify and open</a> · <a href="#privacy-and-permissions">Privacy</a> · <a href="https://quotatile.statichost.page/">Legal Notice / Impressum</a> · <a href="#build-from-source">Build from source</a></p>
 
 <p align="center"><a href="docs/images/usage-light-1.5.8.png"><img src="docs/images/usage-light-1.5.8.png" width="580" alt="QuotaTile in Light appearance. The menu bar shows 74% and 43% remaining. The popover lists scheduled resets, a credit balance and two available usage limit resets."></a></p>
 
@@ -29,7 +29,7 @@ QuotaTile **1.5.8 (24)** uses the fixed Midnight icon and has no icon picker. It
 
 **QuotaTile checks usage as soon as it opens.** If it finds Codex, it starts the local Codex process, which uses your existing sign-in to contact OpenAI. [Privacy and permissions](#privacy-and-permissions)
 
-1. On the [planned 1.5.8 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8), find **Assets**. Save both files below in the same folder.
+1. On the [1.5.8 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8), find **Assets**. Save both files below in the same folder.
    - `QuotaTile-1.5.8-24-arm64-unnotarized.zip`
    - `QuotaTile-1.5.8-24-arm64-unnotarized.zip.sha256`
 2. In Terminal, change to that folder (for example, `cd ~/Downloads`). Run this command to verify the ZIP.

@@ -1,5 +1,7 @@
 # Privacy
 
+[Legal Notice / Impressum](https://quotatile.statichost.page/)
+
 ## Before opening
 
 QuotaTile checks usage automatically at launch, before you open Settings. If it finds a supported Codex installation, it starts the local Codex process. Codex uses your existing sign-in to contact OpenAI for account and usage information.
