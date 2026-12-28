@@ -24,7 +24,11 @@ QuotaTile has no telemetry, analytics, remote logging or crash-reporting SDK. It
 
 QuotaTile requests no Accessibility, Input Monitoring, Screen Recording or Full Disk Access. The unnotarized download can encounter a macOS opening warning. Follow the [checksum and opening instructions](README.md#download-and-first-opening) before deciding whether to open it. **Launch at Login** is optional. macOS stores that registration if you enable it.
 
-On supported hardware, the Touch Bar display and automatic presentation are on by default. While QuotaTile runs, it receives app activation, termination and session events from macOS and uses foreground app identity and process information to manage presentation. These observations continue when presentation is disabled. They stay in memory, and QuotaTile does not record app history or inspect screens, conversations, internal Codex activity or input. Presentation uses two undocumented AppKit methods isolated from the Codex client.
+**Touch Bar in the 1.5.8 download.** Both switches default to on. While running, QuotaTile observes app activation, termination and session changes and checks foreground app identity and process information even when presentation is off.
+
+**Touch Bar in the 1.5.9 source.** The display defaults to off. Both saved choices are respected. If you previously relied on the default, turn on **Touch Bar usage display** in Settings. The separate automatic option still defaults to on. QuotaTile observes those events and checks the foreground app only while both switches are on and the presentation API is available. Turning either switch off ends observation and clears the remembered host process. The menu bar and refresh checks on wake work independently.
+
+In both versions, app identity stays in memory. QuotaTile does not record app history or inspect screens, conversations, internal Codex activity or input. Presentation uses two undocumented AppKit methods isolated from the Codex client.
 
 **Official Usage** opens the Codex usage page on OpenAI’s site. **Privacy** and **Security** in **Settings → About** open the project documents on GitHub. QuotaTile opens these fixed links in your browser only when you select them. It adds no account details, usage data, local paths or tracking parameters.
 
