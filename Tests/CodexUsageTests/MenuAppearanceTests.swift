@@ -230,8 +230,9 @@ import CodexCore
     }
     func testAppearanceDisclosureAndPagingDoNotFetchRescheduleOrPresent() async throws {
         let gate = FetchGate(); let store = try isolatedUsageStore(gate, testCase: self)
+        store.touchBarEnabled = true
         let presenter = FakeTouchBarPresenter()
-        let bar = UsageTouchBarController(store: store, presenter: presenter, observeWorkspace: false)
+        let bar = UsageTouchBarController(store: store, presenter: presenter, workspace: nil)
         defer { bar.shutdown(); store.shutdown() }
         store.refresh(); await gate.waitForStart()
         await gate.finish(.success(try UsageStoreTests().snapshot())); await store.waitForRefresh()

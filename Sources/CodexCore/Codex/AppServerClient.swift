@@ -22,7 +22,7 @@ public enum AppServerClient {
         let version = try version(of: url)
         let connection = try StdioProcess(url: url, arguments: ["app-server", "--stdio", "-c", "analytics.enabled=false", "-c", "otel.exporter=\"none\"", "-c", "otel.trace_exporter=\"none\""])
         defer { connection.close() }
-        let clientVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.8"
+        let clientVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.9"
         _ = try connection.request(id: 1, method: "initialize", params: ["clientInfo": ["name": "personal_codex_usage", "title": "QuotaTile", "version": clientVersion], "capabilities": ["experimentalApi": false, "requestAttestation": false]])
         try connection.send(["method": "initialized"])
         return try SnapshotReader.read(executable: url.path, version: version,

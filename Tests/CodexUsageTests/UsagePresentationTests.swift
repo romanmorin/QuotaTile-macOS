@@ -28,7 +28,7 @@ import CodexCore
         let gate = FetchGate(); let clock = UsageStoreTests.Clock()
         let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
         defer { store.shutdown() }
-        let bar = UsageTouchBarController(store: store, presenter: FakeTouchBarPresenter(), observeWorkspace: false)
+        let bar = UsageTouchBarController(store: store, presenter: FakeTouchBarPresenter(), workspace: nil)
         defer { bar.shutdown() }
         let panel = UsagePresentationController(store: store, settings: {})
         let window = NSWindow(contentViewController: panel)

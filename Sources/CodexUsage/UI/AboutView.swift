@@ -4,7 +4,6 @@ import SwiftUI
     @ObservedObject var store: UsageStore
     var icon: NSImage? = NSApplication.shared.applicationIconImage
     var version: String = AppInfo.versionAndBuild()
-    @State private var copied = false
 
     var body: some View {
         ScrollView {
@@ -32,11 +31,7 @@ import SwiftUI
                     .frame(maxWidth: 360).padding(.top, 8)
                 projectLinks
                 Divider().frame(maxWidth: 180).padding(.vertical, 4)
-                Button(store.text(copied ? "Copied" : "Copy Diagnostics")) {
-                    copied = store.copySupportDiagnostics()
-                }
-                .controlSize(.small)
-                .help(store.text("Copy a support summary without account details or personal paths."))
+                DiagnosticsCopyButton(store: store) { store.copySupportDiagnostics() }
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
@@ -54,5 +49,30 @@ import SwiftUI
             }
         }
         .font(.callout)
+    }
+}
+
+@MainActor struct DiagnosticsCopyButton: View {
+    @ObservedObject var store: UsageStore
+    let copy: () -> Bool
+    @State private var copiedUntil: ContinuousClock.Instant?
+
+    var body: some View {
+        Button(store.text(copiedUntil == nil ? "Copy Diagnostics" : "Copied")) {
+            copiedUntil = copy() ? .now + .seconds(2) : nil
+        }
+        .controlSize(.small)
+        .help(store.text("Copy a support summary without account details or personal paths."))
+        .task(id: copiedUntil) {
+            guard let deadline = copiedUntil else { return }
+            do { try await Task.sleep(until: deadline, clock: .continuous) }
+            catch { return }
+            if copiedUntil == deadline { copiedUntil = nil }
+        }
+        .onDisappear { copiedUntil = nil }
+        // Settings is retained across closes, so its tab can stay mounted.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { event in
+            if event.object is SettingsWindow { copiedUntil = nil }
+        }
     }
 }

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-@MainActor enum SettingsWindow {
+@MainActor final class SettingsWindow: NSWindow {
     static func make<V: View>(title: String, view: V, available: NSSize) -> NSWindow {
         let maximum = NSSize(width: max(1, available.width - 80), height: max(1, available.height - 80))
         let width = min(600, maximum.width)
@@ -10,9 +10,9 @@ import SwiftUI
         // Window owns the viewport; Form owns scrolling rather than intrinsic size.
         host.sizingOptions = []
         host.view.setFrameSize(initial)
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: initial),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                              backing: .buffered, defer: false)
+        let window = SettingsWindow(contentRect: NSRect(origin: .zero, size: initial),
+                                    styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                    backing: .buffered, defer: false)
         window.contentViewController = host
         window.title = title
         window.isReleasedWhenClosed = false

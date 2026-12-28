@@ -1,12 +1,12 @@
 # Build and distribute QuotaTile
 
 QuotaTile has a four-icon source build and a fixed-icon Apple silicon download.
-Both use the same Codex client and twelve language resources. The fixed package
+Both package modes use the same Codex client and language resources when built
+from the same source. The fixed package
 uses Midnight, targets macOS 14.0 or later and has its own preferences and login
-registration. See the
-[1.5.8 (24) checksum and opening instructions](../README.md#download-and-first-opening)
-and the [1.5.8 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8)
-for the unnotarized ZIP and matching checksum file.
+registration. The [1.5.8 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8) has the current public
+ZIP and matching checksum. The [1.5.9 preview instructions](../README.md#download-and-first-opening)
+describe the next fixed-icon ZIP and its checksum.
 
 ## Local packages
 
@@ -42,7 +42,7 @@ its own permanent folder. Check which copy you opened before changing
 For a manual update to the **same fixed edition**, quit it first, keep a
 backup and replace only the intended app at its usual path. Reopen that copy
 and verify your settings and **Launch at Login** choice. Cancel any unexpected
-replacement prompt. Installation and upgrades have not been tested for 1.5.8.
+replacement prompt. Installation and upgrades have not been tested for 1.5.9.
 
 Keep one working copy of the fixed release. A per-user lock prevents
 simultaneous fixed copies from showing duplicate menu items or fetching usage.
@@ -87,7 +87,7 @@ Keep the [MIT license](../LICENSE) and
 The ad-hoc route uses the fixed arm64 bundle without an Apple Developer
 membership or notarization. Its signature checks code integrity.
 
-The 1.5.8 (24) build used a fresh, isolated source folder named
+The 1.5.9 (25) build used a fresh, isolated source folder named
 `QuotaTile` with Xcode 27.3 (27C47) and Swift 6.4.4 on Apple silicon. SwiftPM
 uses the source folder name in the translation bundle identifier. The fixed
 builder links `CodexUsage` with `-Xlinker -S` to omit the debug map and its
@@ -160,6 +160,21 @@ Stop on an integrity failure, a damage or malware detection alert, an
 unavailable app-specific exception, an ambiguous process or an unexpected
 change to the installed app or login association. Keep system-wide security
 settings in place.
+
+### What was checked for 1.5.9 (25)
+
+The local fixed Midnight ZIP matched the built app by content and file mode.
+On one Apple silicon Mac running macOS 27.3, the extracted app showed fresh
+usage and current measurement and account check times without a manual refresh.
+The usage window showed scheduled resets and an available reset count. Settings
+offered System and 15 languages. About showed 1.5.9 (25). A normal macOS Quit
+closed the test process and the existing login registration stayed in place.
+
+Synthetic tests covered credit and restriction states, both appearances, and
+localized layouts. The screenshots use native views with sample data and
+simulated services. Downloaded first opening, installation in Applications,
+upgrades, startup at the next login, other Macs and physical Touch Bar use
+remain untested for 1.5.9.
 
 ### What was checked for 1.5.8 (24)
 

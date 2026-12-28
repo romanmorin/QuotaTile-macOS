@@ -36,6 +36,18 @@ struct SettingsView: View {
         Text(text).font(.caption).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
+    private func sizeRow(_ key: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        let label = store.text(key)
+        let points = store.localizer.format("%ld pt", Int(value.wrappedValue))
+        return row(label) {
+            HStack(spacing: 8) {
+                Text(points).monospacedDigit().accessibilityHidden(true)
+                Stepper(label, value: value, in: range)
+                    .labelsHidden()
+                    .accessibilityValue(Text(points))
+            }.fixedSize()
+        }
+    }
     private func colorRow(_ key: String, custom: MenuColor?, set: @escaping (MenuColor?) -> Void) -> some View {
         row(store.text(key)) {
             HStack(spacing: 10) {
@@ -73,22 +85,20 @@ struct SettingsView: View {
                 }
                 Section(store.text("Menu Bar")) {
                     Toggle(store.text("Show menu-bar icon"), isOn: $store.showIcon)
-                    row(store.text("Menu-bar symbol")) {
-                        Picker(store.text("Menu-bar symbol"), selection: Binding(get: { appearance.symbol }, set: appearance.setSymbol)) {
-                            ForEach(MenuSymbol.allCases) { symbol in
-                                Text(store.text(symbol.title)).tag(symbol)
-                            }
-                        }.labelsHidden()
-                    }
-                    row(store.localizer.format("Icon size: %ld pt", Int(appearance.iconSize))) {
-                        Stepper(store.localizer.format("Icon size: %ld pt", Int(appearance.iconSize)), value: Binding(get: { Double(appearance.iconSize) }, set: appearance.setIconSize), in: 12...18)
-                            .labelsHidden()
-                    }
-                    colorRow("Icon colour", custom: appearance.iconColor, set: appearance.setIconColor)
-                    row(store.localizer.format("Percentage size: %ld pt", Int(appearance.textSize))) {
-                        Stepper(store.localizer.format("Percentage size: %ld pt", Int(appearance.textSize)), value: Binding(get: { Double(appearance.textSize) }, set: appearance.setTextSize), in: 11...16)
-                            .labelsHidden()
-                    }
+                    Group {
+                        row(store.text("Menu-bar symbol")) {
+                            Picker(store.text("Menu-bar symbol"), selection: Binding(get: { appearance.symbol }, set: appearance.setSymbol)) {
+                                ForEach(MenuSymbol.allCases) { symbol in
+                                    Text(store.text(symbol.title)).tag(symbol)
+                                }
+                            }.labelsHidden()
+                        }
+                        sizeRow("Icon size", value: Binding(get: { Double(appearance.iconSize) },
+                                                            set: appearance.setIconSize), range: 12...18)
+                        colorRow("Icon colour", custom: appearance.iconColor, set: appearance.setIconColor)
+                    }.disabled(!store.showIcon)
+                    sizeRow("Percentage size", value: Binding(get: { Double(appearance.textSize) },
+                                                              set: appearance.setTextSize), range: 11...16)
                     colorRow("Percentage colour", custom: appearance.textColor, set: appearance.setTextColor)
                     Button(store.text("Reset menu-bar appearance")) { appearance.reset() }
                         .modifier(NativeUsageButtonStyle())

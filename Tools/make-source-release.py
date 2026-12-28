@@ -47,6 +47,9 @@ DOCUMENTATION_IMAGES = {
     "docs/images/settings-fixed-en-1.5.8.png": "78953ecfa073107952e7c405b4ba569e93ddf37c4d7b474dc905b43b1ee3525f",
     "docs/images/usage-dark-1.5.8.png": "993de0cad7fb7cf1a85c8df1f8aa01347d2760ca7dcfeeff8e41e046bbcbd014",
     "docs/images/usage-light-1.5.8.png": "828878bfa93c47975273bbabf66b13c6d4a2bb6b40faa83f13e3ee08554fd960",
+    "docs/images/settings-fixed-en-1.5.9.png": "183b936fb09cbe74fc7de522a677441ae51c16a177ff57b9cdb47230500b50af",
+    "docs/images/usage-dark-1.5.9.png": "ac6c236df18d3e3864ea90dec6f6d146dbf9dfe87030150fce5d4e27288595b5",
+    "docs/images/usage-light-1.5.9.png": "697e9b1136ec6390101390defca3245d7fda659796304937db6b0383fe8c6b0f",
 }
 # Keep private instructions/evidence and feasibility sources local, without rewriting them.
 LOCAL_ONLY = {"AGENTS.md", "docs/CODE_AUDIT.md", "docs/PORTFOLIO.md", "docs/VALIDATION.md",
@@ -57,6 +60,8 @@ PUBLIC_TREE_OMISSIONS = {
     "docs/images/settings-fixed-en.png", "docs/images/usage-dark.png", "docs/images/usage-light.png",
     "docs/images/settings-fixed-en-1.5.7.png", "docs/images/usage-dark-1.5.7.png",
     "docs/images/usage-light-1.5.7.png",
+    "docs/images/settings-fixed-en-1.5.8.png", "docs/images/usage-dark-1.5.8.png",
+    "docs/images/usage-light-1.5.8.png",
 }
 REQUIRED = {"Package.swift", "build-app.sh", "README.md", "SECURITY.md", "PRIVACY.md",
             "LICENSE", "THIRD_PARTY_NOTICES.md", "Resources/Info.plist", "Sources/CodexUsage/main.swift",

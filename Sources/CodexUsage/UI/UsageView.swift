@@ -48,15 +48,22 @@ struct NativeUsageButtonStyle: ViewModifier {
     }
 }
 
-private struct UsageProgressRail: View {
+struct UsageProgressRail: View {
     let remaining: Double
     let accessibilityText: String
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.usageAccessibility) private var injected
     private var severity: UsageSeverity { UsageSeverity(remaining: remaining) }
+    private var trackOpacity: Double {
+        if injected?.increaseContrast ?? (contrast == .increased) { return 0.32 }
+        return (injected?.reduceTransparency ?? reduceTransparency) ? 0.25 : 0.20
+    }
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color(nsColor: .separatorColor).opacity(0.5))
+                Capsule().fill(.primary.opacity(trackOpacity))
                 // A short marker keeps an actually reported zero visibly critical.
                 Capsule().fill(Color(nsColor: severity.color))
                     .frame(width: remaining == 0 ? 3 : geometry.size.width * remaining / 100)
@@ -202,7 +209,8 @@ struct UsageFooterView: View {
                 }
                 .fixedSize().help(store.text("Open the official Codex usage page"))
                 .accessibilityLabel(store.text("Open the official Codex usage page"))
-                Spacer(minLength: 6)
+                // The stack already supplies 6 pt on each side of the spacer.
+                Spacer(minLength: 0)
                 iconButton("Settings", symbol: "gearshape", action: settings).keyboardShortcut(",", modifiers: .command)
                 iconButton("Quit", symbol: "power") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
             }

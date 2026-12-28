@@ -4,6 +4,26 @@ import CodexCore
 @testable import CodexUsage
 
 @MainActor final class LocalizationTests: XCTestCase {
+    func testMenuSizesAndUsageActionsKeepLocalizedValuesSeparate() {
+        XCTAssertEqual(Localizer(language: .zhHant).text("Reset menu-bar appearance"), "重設選單列外觀")
+        XCTAssertEqual(Localizer(language: .id).text("Official Usage"), "Penggunaan Codex")
+        XCTAssertEqual(Localizer(language: .vi).format("Reset: %@", "14:30"), "Đặt lại: 14:30")
+        for language in AppLanguage.allCases {
+            let localizer = Localizer(language: language)
+            let unit: String = switch localizer.resolvedLanguageID {
+            case "zh-Hans": "点"
+            case "zh-Hant": "點"
+            case "ru", "uk": "пт"
+            default: "pt"
+            }
+            XCTAssertNotEqual(localizer.text("Icon size"), localizer.text("Percentage size"))
+            for value in [11, 12, 16, 18] {
+                let number = value.formatted(.number.locale(localizer.locale))
+                XCTAssertEqual(localizer.format("%ld pt", value), "\(number) \(unit)", language.rawValue)
+            }
+        }
+    }
+
     func testAllBundledLanguagesAndFormatArgumentsMatch() throws {
         let table = Localizer.translations
         let english = try XCTUnwrap(table["en-US"])
@@ -56,17 +76,20 @@ import CodexCore
     }
     func testSettingsLanguageOrderHasSystemFirstAndCollatesNativeNames() {
         XCTAssertEqual(AppLanguage.settingsOrder.map(\.title),
-                       ["System", "Deutsch", "English (US)", "Español", "Français", "Italiano", "Português",
-                        "Türkçe", "Русский", "Українська", "한국어", "日本語", "简体中文"])
+                       ["System", "Bahasa Indonesia", "Deutsch", "English (US)", "Español", "Français",
+                        "Italiano", "Português", "Tiếng Việt", "Türkçe", "Русский", "Українська",
+                        "한국어", "日本語", "简体中文", "繁體中文"])
         XCTAssertEqual(Set(AppLanguage.settingsOrder), Set(AppLanguage.allCases))
     }
     func testCanonicalLanguageChoicesAndSavedIDsRemainExplicitWithoutRewriting() throws {
         XCTAssertEqual(AppLanguage.allCases.map(\.rawValue),
-                       ["system", "en-US", "de", "ru", "uk", "es", "it", "fr", "tr", "pt-BR", "zh-Hans", "ja", "ko"])
+                       ["system", "en-US", "de", "ru", "uk", "es", "it", "fr", "tr", "pt-BR",
+                        "zh-Hans", "ja", "ko", "zh-Hant", "id", "vi"])
         XCTAssertEqual(AppLanguage.allCases.map(\.title),
                        ["System", "English (US)", "Deutsch", "Русский", "Українська", "Español", "Italiano",
-                        "Français", "Türkçe", "Português", "简体中文", "日本語", "한국어"])
-        for saved in AppLanguage.allCases.map(\.rawValue) + ["en", "zh-Hant", "pt-PT", "invalid"] {
+                        "Français", "Türkçe", "Português", "简体中文", "日本語", "한국어",
+                        "繁體中文", "Bahasa Indonesia", "Tiếng Việt"])
+        for saved in AppLanguage.allCases.map(\.rawValue) + ["en", "zh-TW", "pt-PT", "invalid"] {
             let name = "CodexUsage.M2SavedLanguage." + UUID().uuidString
             let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
             defer { defaults.removePersistentDomain(forName: name) }
@@ -82,7 +105,7 @@ import CodexCore
             if let explicit = AppLanguage(rawValue: saved) { XCTAssertEqual(store.language, explicit) }
         }
         XCTAssertEqual(AppLanguage.saved("en"), .en)
-        XCTAssertEqual(AppLanguage.saved("zh-Hant"), .system)
+        XCTAssertEqual(AppLanguage.saved("zh-TW"), .system)
         XCTAssertEqual(AppLanguage.saved("pt-PT"), .system)
     }
     func testOrderedSystemResolutionHonorsChineseScriptBeforeRegion() {
@@ -93,19 +116,24 @@ import CodexCore
             ("pt", "pt-BR"), ("pt-PT", "pt-BR"), ("PT_br", "pt-BR"),
             ("ja-JP", "ja"), ("ko-KR", "ko"), ("zh", "zh-Hans"),
             ("zh-CN", "zh-Hans"), ("zh-SG", "zh-Hans"), ("zh_Hans", "zh-Hans"),
-            ("zh-Hans-TW", "zh-Hans"), ("zh-Hans-HK", "zh-Hans"), ("ZH_hAnS_mo", "zh-Hans")
+            ("zh-Hans-TW", "zh-Hans"), ("zh-Hans-HK", "zh-Hans"), ("ZH_hAnS_mo", "zh-Hans"),
+            ("zh-Hant", "zh-Hant"), ("zh-Hant-CN", "zh-Hant"), ("ZH_hAnT_sg", "zh-Hant"),
+            ("zh-Hant-TW", "zh-Hant"), ("zh-TW", "zh-Hant"), ("zh_HK", "zh-Hant"), ("zh-MO", "zh-Hant"),
+            ("id", "id"), ("id-ID", "id"), ("vi", "vi"), ("VI_vn", "vi")
         ]
         for (preferred, expected) in mapping {
             XCTAssertEqual(AppLanguage.system.resolved(preferred: [preferred, "de-DE"]), expected, preferred)
         }
-        for unsupported in ["zh-Hant", "zh-Hant-CN", "zh-Hant-TW", "zh-Hant-HK", "zh-Hant-MO",
-                            "zh-TW", "zh-HK", "zh-MO", "zh-Latn-CN", "ar-SA", "", "xx-ZZ"] {
+        for unsupported in ["zh-Latn-CN", "zh-Latn-TW", "zh-US", "ar-SA", "", "xx-ZZ"] {
             XCTAssertEqual(AppLanguage.system.resolved(preferred: [unsupported, "uk-UA", "en-US"]), "uk", unsupported)
         }
-        XCTAssertEqual(AppLanguage.system.resolved(preferred: ["zh-Hant-CN", "pt-PT", "ja-JP"]), "pt-BR")
-        XCTAssertEqual(AppLanguage.system.resolved(preferred: ["ar-SA", "zh-TW", "ko-KR"]), "ko")
-        XCTAssertEqual(AppLanguage.system.resolved(preferred: ["zh-Hant", "ar-SA"]), "en-US")
+        XCTAssertEqual(AppLanguage.system.resolved(preferred: ["zh-Latn-CN", "pt-PT", "ja-JP"]), "pt-BR")
+        XCTAssertEqual(AppLanguage.system.resolved(preferred: ["ar-SA", "zh-TW", "ko-KR"]), "zh-Hant")
+        XCTAssertEqual(AppLanguage.system.resolved(preferred: ["ar-SA", "id-ID", "vi-VN"]), "id")
+        XCTAssertEqual(AppLanguage.system.resolved(preferred: ["vi-VN", "zh-TW"]), "vi")
+        XCTAssertEqual(AppLanguage.system.resolved(preferred: ["zh-Latn", "ar-SA"]), "en-US")
         XCTAssertEqual(AppLanguage.system.resolved(preferred: []), "en-US")
+        XCTAssertEqual(AppLanguage.zhHant.resolved(preferred: ["zh-CN", "id-ID"]), "zh-Hant")
         XCTAssertEqual(AppLanguage.zhHans.resolved(preferred: ["zh-Hant", "de-DE"]), "zh-Hans")
     }
     func testExpandedFormattingLocalesPreserveSystemRegionsAndScriptCompatibility() {
@@ -114,7 +142,8 @@ import CodexCore
             XCTAssertEqual(explicit.locale.language.languageCode?.identifier, code)
             XCTAssertEqual(explicit.locale.region?.identifier, region)
         }
-        for identifier in ["pt_PT", "fr_CA", "ja_JP", "zh_Hans_SG", "uk_UA@numbers=latn"] {
+        for identifier in ["pt_PT", "fr_CA", "ja_JP", "zh_Hans_SG", "zh_Hant_HK",
+                           "id_ID", "vi_VN", "uk_UA@numbers=latn"] {
             let current = Locale(identifier: identifier)
             let system = Localizer(language: .system, preferredLanguages: [identifier], formattingLocale: current)
             XCTAssertEqual(system.locale, current, identifier)
@@ -124,6 +153,11 @@ import CodexCore
         XCTAssertEqual(chinese.resolvedLanguageID, "zh-Hans")
         XCTAssertEqual(chinese.locale.language.script?.identifier, "Hans")
         XCTAssertEqual(chinese.locale.region?.identifier, "TW")
+        let traditional = Localizer(language: .system, preferredLanguages: ["zh-Hant-CN"],
+                                    formattingLocale: Locale(identifier: "zh_Hans_CN"))
+        XCTAssertEqual(traditional.locale.language.script?.identifier, "Hant")
+        XCTAssertEqual(traditional.locale.region?.identifier, "CN")
+        XCTAssertEqual(traditional.text("Settings"), "設定")
         let portuguese = Localizer(language: .system, preferredLanguages: ["pt-PT"],
                                    formattingLocale: Locale(identifier: "de_DE"))
         XCTAssertEqual(portuguese.resolvedLanguageID, "pt-BR")
@@ -142,6 +176,46 @@ import CodexCore
             XCTAssertEqual(localizer.date(date), formatter.string(from: date))
         }
     }
+    func testSystemResolvesNewTablesWithoutMixingScriptsOrChangingTheClock() throws {
+        let date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-01-03T17:08:00Z"))
+        let utc = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        for (preferred, region, settings, privacy, security) in [
+            ("zh-Hant", "zh_Hant_HK", "設定", "隱私權", "安全性"),
+            ("id-ID", "id_ID", "Pengaturan", "Privasi", "Keamanan"),
+            ("vi-VN", "vi_VN", "Cài đặt", "Quyền riêng tư", "Bảo mật")
+        ] {
+            for cycle in ["h12", "h23"] {
+                let current = Locale(identifier: region + "@hours=" + cycle)
+                let system = Localizer(language: .system, preferredLanguages: ["ar", preferred, "de"],
+                                       formattingLocale: current, timeZone: utc)
+                XCTAssertEqual(system.text("Settings"), settings)
+                XCTAssertEqual(system.text("Privacy"), privacy)
+                XCTAssertEqual(system.text("Security"), security)
+                XCTAssertEqual(system.hourCycle, cycle == "h12" ? .oneToTwelve : .zeroToTwentyThree)
+                let formatter = DateFormatter()
+                formatter.locale = current
+                formatter.timeZone = utc
+                formatter.timeStyle = .short
+                XCTAssertEqual(system.time(date), formatter.string(from: date))
+                formatter.setLocalizedDateFormatFromTemplate("dMMMjm")
+                XCTAssertEqual(system.compactReset(date, now: date), formatter.string(from: date))
+            }
+        }
+    }
+
+    func testEachLanguageDistinguishesWarningsBalancesAndResetCounts() {
+        for language in AppLanguage.allCases where language != .system {
+            let localizer = Localizer(language: language)
+            for keys in [["%@ remaining", "%@ unused"],
+                         ["Included usage blocked", "Spending limit reached"],
+                         ["Plan limited", "Spend cap", "Plan + cap"],
+                         ["Reset: %@", "Available usage limit resets: %@", "%@ credits remaining"],
+                         ["Privacy", "Security"]] {
+                XCTAssertEqual(Set(keys.map(localizer.text)).count, keys.count, language.rawValue)
+            }
+        }
+    }
+
     func testResetAndVerificationUseTheMacClockAndLocalCalendarYear() throws {
         let iso = ISO8601DateFormatter()
         let now = try XCTUnwrap(iso.date(from: "2026-12-31T23:15:00Z"))
@@ -208,7 +282,7 @@ import CodexCore
         defer { first.shutdown() }
         XCTAssertEqual(first.interval, 5)
         XCTAssertTrue(first.showIcon)
-        XCTAssertTrue(first.touchBarEnabled)
+        XCTAssertFalse(first.touchBarEnabled)
         XCTAssertTrue(first.automaticTouchBar)
         XCTAssertEqual(first.language, .system)
         first.interval = 15

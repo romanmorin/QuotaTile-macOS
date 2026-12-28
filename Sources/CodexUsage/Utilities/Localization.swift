@@ -10,6 +10,8 @@ enum AppLanguage: String, CaseIterable, Sendable {
     case ptBR = "pt-BR"
     case zhHans = "zh-Hans"
     case ja, ko
+    case zhHant = "zh-Hant"
+    case id, vi
     var title: String {
         switch self {
         case .system: "System"
@@ -25,6 +27,9 @@ enum AppLanguage: String, CaseIterable, Sendable {
         case .zhHans: "简体中文"
         case .ja: "日本語"
         case .ko: "한국어"
+        case .zhHant: "繁體中文"
+        case .id: "Bahasa Indonesia"
+        case .vi: "Tiếng Việt"
         }
     }
     // A fixed locale keeps native-name ordering stable when the selected language changes.
@@ -53,6 +58,8 @@ enum AppLanguage: String, CaseIterable, Sendable {
             case "pt": Self.ptBR.rawValue
             case "ja": Self.ja.rawValue
             case "ko": Self.ko.rawValue
+            case "id": Self.id.rawValue
+            case "vi": Self.vi.rawValue
             case "zh": Self.chineseResource(components)
             default: nil
             }
@@ -60,10 +67,17 @@ enum AppLanguage: String, CaseIterable, Sendable {
     }
     private static func chineseResource(_ components: Locale.Language.Components) -> String? {
         if let script = components.script {
-            return script.identifier.lowercased() == "hans" ? Self.zhHans.rawValue : nil
+            return switch script.identifier.lowercased() {
+            case "hans": Self.zhHans.rawValue
+            case "hant": Self.zhHant.rawValue
+            default: nil
+            }
         }
-        let region = components.region?.identifier.uppercased() ?? ""
-        return ["", "CN", "SG"].contains(region) ? Self.zhHans.rawValue : nil
+        return switch components.region?.identifier.uppercased() {
+        case nil, "CN", "SG": Self.zhHans.rawValue
+        case "TW", "HK", "MO": Self.zhHant.rawValue
+        default: nil
+        }
     }
 }
 

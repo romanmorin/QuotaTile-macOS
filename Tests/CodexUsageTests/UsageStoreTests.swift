@@ -474,6 +474,167 @@ actor FetchGate {
         }
     }
 
+    func testShorteningIntervalUsesElapsedTimeAndRefreshesOnceIfDue() async throws {
+        for age in [290, 300, 330, 900] {
+            let clock = Clock(), gate = FetchGate()
+            let store = try store(gate, clock: clock)
+            defer { store.shutdown() }
+            store.interval = 15
+            store.refresh()
+            await gate.waitForStart()
+            let completed = clock.instant
+            await gate.finish(.success(try snapshot(clock: clock)))
+            await store.waitForRefresh()
+            clock.instant += .seconds(age) // Includes sleep, regardless of wall time.
+            clock.date.addTimeInterval(-3600)
+            store.interval = 5
+            XCTAssertEqual(store.visibleSnapshot != nil, age < 330)
+            XCTAssertEqual(store.refreshing, age >= 300, "Age \(age)")
+            if age < 300 {
+                XCTAssertEqual(store.nextRefreshAt, completed + .seconds(300))
+                clock.advance(to: completed + .seconds(300))
+                store.refreshIfDue()
+            }
+            guard store.refreshing else { XCTFail("No refresh at age \(age)"); continue }
+            XCTAssertNil(store.nextRefreshAt)
+            await gate.waitForStart()
+            for _ in 0..<3 { store.refreshIfDue() }
+            let calls = await gate.calls
+            XCTAssertEqual(calls, 2)
+            clock.advance(7)
+            await gate.finish(.success(try snapshot(clock: clock)))
+            await store.waitForRefresh()
+            XCTAssertEqual(store.nextRefreshAt, clock.instant + .seconds(300))
+        }
+    }
+
+    func testIntervalEditsKeepSeparateCompletionAndAcquisitionTimes() async throws {
+        let clock = Clock(), gate = FetchGate()
+        let store = try store(gate, clock: clock)
+        defer { store.shutdown() }
+        store.refresh()
+        await gate.waitForStart()
+        let reading = try snapshot(clock: clock)
+        clock.advance(20)
+        let completed = clock.instant
+        await gate.finish(.success(reading))
+        await store.waitForRefresh()
+        clock.advance(250)
+        store.interval = 15
+        XCTAssertEqual(store.nextRefreshAt, completed + .seconds(900))
+        clock.advance(40)
+        store.interval = 5
+        XCTAssertEqual(store.nextRefreshAt, completed + .seconds(300))
+        XCTAssertNotNil(store.visibleSnapshot)
+        clock.advance(20)
+        store.interval = 15
+        XCTAssertNil(store.snapshot, "The old five-minute reading expired before the edit")
+        XCTAssertEqual(store.nextRefreshAt, completed + .seconds(900))
+        XCTAssertFalse(store.refreshing)
+    }
+
+    func testIntervalEditsPreserveBackoffAndUseTheLatestCompletion() async throws {
+        let clock = Clock(), gate = FetchGate()
+        let store = try store(gate, clock: clock)
+        defer { store.shutdown() }
+        store.interval = 15
+        for _ in 0..<2 {
+            store.refresh()
+            await gate.waitForStart()
+            clock.advance(4)
+            await gate.finish(.failure(ClientError.timeout))
+            await store.waitForRefresh()
+        }
+        let failedAt = clock.instant
+        clock.advance(350)
+        store.interval = 5
+        XCTAssertFalse(store.refreshing, "The second failure backs off to 600 seconds")
+        XCTAssertEqual(store.nextRefreshAt, failedAt + .seconds(600))
+        store.interval = 30
+        XCTAssertEqual(store.nextRefreshAt, failedAt + .seconds(1800))
+        store.interval = 1
+        guard store.refreshing else { XCTFail("Already past the shortened backoff"); return }
+        await gate.waitForStart()
+        store.interval = 15
+        clock.advance(1000)
+        store.interval = 5
+        store.refreshIfDue()
+        XCTAssertNil(store.nextRefreshAt)
+        let calls = await gate.calls
+        XCTAssertEqual(calls, 3)
+        await gate.finish(.failure(ClientError.timeout))
+        await store.waitForRefresh()
+        XCTAssertEqual(store.nextRefreshAt, clock.instant + .seconds(1200))
+        store.refresh() // An explicit refresh can still bypass this delay.
+        await gate.waitForStart()
+        store.interval = 1
+        clock.advance(3)
+        await gate.finish(.success(try snapshot(clock: clock)))
+        await store.waitForRefresh()
+        XCTAssertEqual(store.nextRefreshAt, clock.instant + .seconds(60))
+        XCTAssertNil(store.error)
+        store.shutdown()
+        clock.advance(61)
+        store.interval = 5
+        store.refreshIfDue()
+        XCTAssertFalse(store.refreshing)
+        XCTAssertNil(store.nextRefreshAt)
+        let finalCalls = await gate.calls
+        XCTAssertEqual(finalCalls, 4)
+    }
+
+    func testEditedIntervalArmsRemainingTimeAndCoalescesQueuedCallbacks() async throws {
+        let name = "CodexUsage.IntervalTimer." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let clock = Clock(), gate = FetchGate()
+        let store = UsageStore(defaults: defaults, now: { clock.date }, instant: { clock.instant },
+                               fetch: { try await gate.fetch() })
+        defer { store.shutdown() }
+        func timer(_ key: String) throws -> Timer {
+            try XCTUnwrap(Mirror(reflecting: store).children.first { $0.label == key }?.value as? Timer)
+        }
+        store.interval = 15
+        store.refresh()
+        await gate.waitForStart()
+        await gate.finish(.success(try snapshot(clock: clock)))
+        await store.waitForRefresh()
+        let oldPoll = try timer("timer")
+        clock.advance(290)
+        clock.date.addTimeInterval(3600)
+        store.interval = 5
+        XCTAssertFalse(oldPoll.isValid)
+        XCTAssertEqual(try timer("timer").fireDate.timeIntervalSinceNow, 10, accuracy: 1)
+        XCTAssertEqual(try timer("freshnessTimer").fireDate.timeIntervalSinceNow, 40, accuracy: 1)
+        store.interval = 15
+        clock.advance(40)
+        try timer("timer").fire()
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+        NotificationCenter.default.post(name: .NSSystemClockDidChange, object: nil)
+        store.interval = 5
+        XCTAssertNil(store.snapshot)
+        XCTAssertTrue(store.refreshing)
+        XCTAssertNil(store.nextRefreshAt)
+        guard store.refreshing else { return }
+        await gate.waitForStart()
+        for _ in 0..<100 {
+            let trace = store.refreshDiagnostics
+            if trace.contains("timer ignored: superseded") && trace.contains("wake ") && trace.contains("clockChange ") { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let trace = store.refreshDiagnostics
+        XCTAssertTrue(trace.contains("timer ignored: superseded"))
+        XCTAssertTrue(trace.contains("wake not-due"))
+        XCTAssertTrue(trace.contains("clockChange not-due"))
+        let calls = await gate.calls
+        XCTAssertEqual(calls, 2)
+        clock.advance(8)
+        await gate.finish(.success(try snapshot(clock: clock)))
+        await store.waitForRefresh()
+        XCTAssertEqual(store.nextRefreshAt, clock.instant + .seconds(300))
+        XCTAssertTrue(try timer("timer").isValid)
+    }
+
     func testCancelledAutomaticReadAndInFlightIntervalChangeRearmAfterCleanup() async throws {
         let clock = Clock(); let gate = FetchGate(); let store = try store(gate, clock: clock)
         defer { store.shutdown() }
@@ -691,7 +852,7 @@ actor FetchGate {
         XCTAssertNil(store.visibleSnapshot)
         store.interval = 15
         XCTAssertNil(store.snapshot, "A longer interval cannot revive an expired, unprocessed reading")
-        XCTAssertEqual(store.nextRefreshAt, clock.instant + .seconds(900))
+        XCTAssertEqual(store.nextRefreshAt, clock.instant + .seconds(810))
     }
 
     func testClockRollbackRearmsOriginalDeadlineAndLateWakeCoalesces() async throws {

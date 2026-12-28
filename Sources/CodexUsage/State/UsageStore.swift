@@ -13,9 +13,10 @@ import Combine
     @Published var interval: Int {
         willSet {
             // A longer interval must not revive data whose expiry callback is still queued.
-            if newValue > interval { updateFreshness() }
+            if !stopping && newValue > interval { updateFreshness() }
         }
         didSet {
+            guard !stopping else { return }
             defaults.set(interval, forKey: "refreshMinutes")
             updateFreshness()
             scheduleFreshness()
@@ -24,8 +25,21 @@ import Combine
     }
     @Published var showIcon: Bool { didSet { defaults.set(showIcon, forKey: "showIcon") } }
     @Published var language: AppLanguage { didSet { defaults.set(language.rawValue, forKey: "appLanguage") } }
-    @Published var touchBarEnabled: Bool { didSet { defaults.set(touchBarEnabled, forKey: "touchBarEnabled") } }
-    @Published var automaticTouchBar: Bool { didSet { defaults.set(automaticTouchBar, forKey: "touchBarWhenCodexActive") } }
+    // @Published announces before assignment. Reconcile observation synchronously
+    // after each change, even for an off/on pair in the same main-actor turn.
+    let touchBarSettingsChanged = PassthroughSubject<Void, Never>()
+    @Published var touchBarEnabled: Bool {
+        didSet {
+            defaults.set(touchBarEnabled, forKey: "touchBarEnabled")
+            touchBarSettingsChanged.send()
+        }
+    }
+    @Published var automaticTouchBar: Bool {
+        didSet {
+            defaults.set(automaticTouchBar, forKey: "touchBarWhenCodexActive")
+            touchBarSettingsChanged.send()
+        }
+    }
     var localizer: Localizer { Localizer(language: language) }
     func text(_ key: String) -> String { localizer.text(key) }
     private var timer: Timer?
@@ -43,6 +57,8 @@ import Combine
     private var lastExecutable: String?
     @Published private var refreshTrace: [String] = []
     private enum RefreshTrigger: String { case explicit, automatic, timer, wake, clockChange }
+    // Startup until the first completion. Interval edits never reset this anchor.
+    private var pollAnchor: ContinuousClock.Instant
     private(set) var nextRefreshAt: ContinuousClock.Instant?
     private let fetch: @Sendable () async throws -> Snapshot
     private let now: @MainActor () -> Date
@@ -58,12 +74,13 @@ import Combine
         self.schedulingEnabled = schedulingEnabled
         self.now = now
         self.instant = instant
+        pollAnchor = instant()
         self.fetch = fetch
         let saved = defaults.integer(forKey: "refreshMinutes")
         interval = [1, 5, 15, 30].contains(saved) ? saved : 5
         showIcon = defaults.object(forKey: "showIcon") as? Bool ?? true
         language = AppLanguage.saved(defaults.string(forKey: "appLanguage"))
-        touchBarEnabled = defaults.object(forKey: "touchBarEnabled") as? Bool ?? true
+        touchBarEnabled = defaults.object(forKey: "touchBarEnabled") as? Bool ?? false
         automaticTouchBar = defaults.object(forKey: "touchBarWhenCodexActive") as? Bool ?? true
         schedule()
         if schedulingEnabled {
@@ -97,6 +114,7 @@ import Combine
         recordRefresh("\(trigger.rawValue) admitted")
         refreshTask = Task {
             defer {
+                pollAnchor = instant()
                 refreshing = false
                 refreshTask = nil
                 recordRefresh("\(trigger.rawValue) completed")
@@ -185,9 +203,10 @@ import Combine
     }
     private func schedule() {
         guard !stopping, !refreshing else { return }
-        let deadline = instant() + .seconds(nextRefreshDelay)
+        let deadline = pollAnchor + .seconds(nextRefreshDelay)
         nextRefreshAt = deadline
-        armTimer(for: deadline)
+        if deadline <= instant() { refreshIfDue() }
+        else { armTimer(for: deadline) }
     }
     private func delay(until deadline: ContinuousClock.Instant) -> TimeInterval {
         // Avoid spinning on native callbacks just shy of the deadline.

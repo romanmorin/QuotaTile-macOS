@@ -23,8 +23,18 @@ The narrow adapted mechanism retains the exact upstream MIT notice in
 
 ## Shared state and lifecycle
 
-- One UsageStore snapshot drives the menu, popover and Touch Bar. No UI/foreground/
-  visibility/language event fetches usage; Refresh calls the existing coordinator.
+- The 1.5.8 download defaults both switches to on and observes app and session
+  changes even with presentation off. In 1.5.9, **Touch Bar usage display**
+  defaults to off. Users who relied on the earlier default can enable it in
+  Settings. Saved choices take precedence, and automatic display still defaults
+  to on.
+- In 1.5.9 the controller checks foreground identity and observes activation,
+  termination and session changes only with both switches on and a usable API.
+  Disabling observation forgets the host. Re-enabling checks the current
+  foreground, and presentation rechecks the host process before showing the bar.
+  The menu and the refresh check on wake remain independent.
+- One UsageStore snapshot drives the menu, popover and Touch Bar. Presentation,
+  foreground, visibility and language changes never fetch usage. Refresh calls the existing coordinator.
   Preserve 1/5/15/30-minute intervals, coalescing, cancellation, completion-based
   scheduling and bounded backoff. Unknown/expired/unverified data stays unavailable.
 - Automatic presentation follows the dedicated ChatGPT host bundle identity,
@@ -56,9 +66,10 @@ limits on other buckets next to the affected quota.
 
 English (US), German, Russian, Ukrainian, Spanish, Italian, French, Turkish,
 Portuguese (`Português` / `pt-BR`), Simplified Chinese (`简体中文` / `zh-Hans`),
-Japanese and Korean share the same state and typed-format validation. System
-resolution and locale changes are presentation-only. Traditional Chinese is not
-included. Reset times use the Mac’s clock format and time zone. Labels retain
+Traditional Chinese (`繁體中文` / `zh-Hant`), Indonesian (`Bahasa Indonesia` / `id`),
+Vietnamese (`Tiếng Việt` / `vi`), Japanese and Korean share the same state and
+typed-format validation. System resolution and locale changes affect presentation
+only. Reset times use the Mac’s clock format and time zone. Labels retain
 the local AM/PM marker when using a 12-hour clock and include a year when the
 reset falls outside the current local calendar year.
 
