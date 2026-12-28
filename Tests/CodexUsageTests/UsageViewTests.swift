@@ -4,6 +4,42 @@ import SwiftUI
 @testable import CodexUsage
 
 @MainActor final class UsageViewTests: XCTestCase {
+    func testUnfilledRailSeparatesFromBothBackgroundsAndKeepsTheFill() throws {
+        for dark in [false, true] {
+            var separations = [CGFloat]()
+            var fills = [NSColor]()
+            for options in [UsageAccessibility(), UsageAccessibility(reduceTransparency: true),
+                            UsageAccessibility(increaseContrast: true)] {
+                let rail = UsageProgressRail(remaining: 50, accessibilityText: "50%")
+                    .frame(width: 160).padding(10)
+                    .background(dark ? Color.black : Color.white)
+                    .environment(\.colorScheme, dark ? .dark : .light)
+                    .environment(\.usageAccessibility, options)
+                let host = NSHostingView(rootView: rail)
+                host.frame.size = host.fittingSize
+                let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                func sample(_ x: Int) throws -> NSColor {
+                    try XCTUnwrap(bitmap.colorAt(x: x, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+                }
+                let background = try sample(2)
+                let track = try sample(bitmap.pixelsWide * 3 / 4)
+                separations.append(abs(track.greenComponent - background.greenComponent))
+                fills.append(try sample(bitmap.pixelsWide / 4))
+                withExtendedLifetime(window) {}
+            }
+            XCTAssertGreaterThan(separations[0], 0.12)
+            XCTAssertGreaterThanOrEqual(separations[1], separations[0])
+            XCTAssertGreaterThan(separations[2], separations[0])
+            XCTAssertEqual(fills[0], fills[1])
+            XCTAssertEqual(fills[0], fills[2])
+        }
+    }
+
     func testAvailableResetsKeepZeroSeparateFromMissingAndFromTheBalance() throws {
         let english = Localizer(language: .en)
         func summary(_ json: String) throws -> ResetCredits? {
@@ -84,7 +120,10 @@ import SwiftUI
             (.fr, "Crédits restants\u{00a0}: 12\u{202f}345,25", "1 crédit restant"),
             (.tr, "12.345,25 kredi kaldı", "1 kredi kaldı"),
             (.ptBR, "Restam 12.345,25 créditos", "Resta 1 crédito"),
-            (.zhHans, "剩余 12,345.25 点数", "剩余 1 点数"),
+            (.zhHans, "剩余 12,345.25 点", "剩余 1 点"),
+            (.zhHant, "剩餘 12,345.25 點", "剩餘 1 點"),
+            (.id, "Tersisa 12.345,25 kredit", "Tersisa 1 kredit"),
+            (.vi, "Còn 12.345,25 tín dụng", "Còn 1 tín dụng"),
             (.ja, "残り 12,345.25 クレジット", "残り 1 クレジット"),
             (.ko, "12,345.25 크레딧 남음", "1 크레딧 남음")
         ]

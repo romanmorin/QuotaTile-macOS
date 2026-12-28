@@ -26,7 +26,7 @@ final class LocalizationResourceTests: XCTestCase {
         var changed = valid
         changed.removeValue(forKey: "ja")
         XCTAssertFalse(LocalizationResourceValidation.isValid(table: changed))
-        changed = valid; changed["zh-Hant"] = valid["zh-Hans"]
+        changed = valid; changed["nl"] = valid["zh-Hans"]
         XCTAssertFalse(LocalizationResourceValidation.isValid(table: changed))
         for value in ["", " \n", "%ld", "%2$@", "%1$ld", "%1$@ %1$@", "%@ %ld"] {
             changed = valid; changed["ja"]?["%@ remaining"] = value
@@ -58,7 +58,7 @@ final class LocalizationResourceTests: XCTestCase {
         XCTAssertFalse(LocalizationResourceValidation.isValid(manifest: changed))
         changed = manifest; changed["CFBundleLocalizations"] = AppLanguage.resourceIDs.filter { $0 != "ko" }
         XCTAssertFalse(LocalizationResourceValidation.isValid(manifest: changed))
-        changed = manifest; changed["CFBundleLocalizations"] = AppLanguage.resourceIDs + ["zh-Hant"]
+        changed = manifest; changed["CFBundleLocalizations"] = AppLanguage.resourceIDs + ["nl"]
         XCTAssertFalse(LocalizationResourceValidation.isValid(manifest: changed))
     }
 

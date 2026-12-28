@@ -4,7 +4,6 @@ import Foundation
 struct TouchBarSession {
     enum Foreground: Equatable { case host(Int32), utility, other, inactive }
     enum Action: Equatable { case none, present, dismiss }
-    private(set) var foreground: Foreground = .inactive
     private(set) var consumedHost: Int32?
     private(set) var requested = false
     private(set) var enabled = false
@@ -17,15 +16,16 @@ struct TouchBarSession {
         consumedHost = nil
         let wasRequested = requested
         requested = false
-        if !enabled || !automatic { return wasRequested ? .dismiss : .none }
-        return activate(foreground)
+        // A newly eligible controller samples the current foreground. Never
+        // remember a host observed before, or while, presentation was off.
+        return wasRequested ? .dismiss : .none
     }
 
     mutating func activate(_ value: Foreground) -> Action {
-        foreground = value
+        guard enabled, automatic else { return .none }
         switch value {
         case .host(let pid):
-            guard enabled, automatic, consumedHost != pid else { return .none }
+            guard consumedHost != pid else { return .none }
             consumedHost = pid // Consume even an unsuccessful presentation attempt.
             requested = true
             return .present

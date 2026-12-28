@@ -21,49 +21,83 @@ import TouchBarBridge
     @Published private(set) var presentationFailed = false
     private let store: UsageStore
     private let presenter: any TouchBarPresenting
-    private let observeWorkspace: Bool
+    private let workspace: NotificationCenter?
+    private let frontmost: @MainActor () -> TouchBarSession.Foreground
     private var ownsAttempt = false
     private var stopping = false
     private var sawVisible = false
-    private var subscription: AnyCancellable?
-    private var observers = [NSObjectProtocol]()
+    private var subscriptions = Set<AnyCancellable>()
+    private var observationGeneration: UInt64 = 0
+    private var observers = [AnyCancellable]()
     private var visibility: NSKeyValueObservation?
     private var refreshButton: NSButton?
     var apiReady: Bool { presenter.apiReady }
 
-    init(store: UsageStore, presenter: any TouchBarPresenting = SystemTouchBarPresenter(), observeWorkspace: Bool = true) {
+    init(store: UsageStore, presenter: any TouchBarPresenting = SystemTouchBarPresenter(),
+         workspace: NotificationCenter? = NSWorkspace.shared.notificationCenter,
+         frontmost: @escaping @MainActor () -> TouchBarSession.Foreground = UsageTouchBarController.currentForeground) {
         self.store = store
         self.presenter = presenter
-        self.observeWorkspace = observeWorkspace
+        self.workspace = workspace
+        self.frontmost = frontmost
         super.init()
         bar.delegate = self
         bar.defaultItemIdentifiers = [.init("usage"), .init("refresh")]
-        subscription = store.objectWillChange.sink { [weak self] _ in
+        store.objectWillChange.sink { [weak self] _ in
             Task { @MainActor in self?.updateSettingsAndControls() }
-        }
+        }.store(in: &subscriptions)
+        store.touchBarSettingsChanged.sink { [weak self] in
+            self?.updateSettingsAndControls()
+        }.store(in: &subscriptions)
         updateSettingsAndControls()
-        if observeWorkspace {
-            let center = NSWorkspace.shared.notificationCenter
-            for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
-                         NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-                observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
-                    let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                    let name = notification.name
-                    let pid = app?.processIdentifier
-                    let identifier = app?.bundleIdentifier
-                    // This observer is delivered on OperationQueue.main. Process each
-                    // event before a later activation can replace its identity.
-                    MainActor.assumeIsolated {
-                        self?.handleWorkspaceEvent(name, pid: pid, identifier: identifier)
-                    }
-                })
+    }
+
+    private func startObserving() {
+        guard let workspace else { return }
+        let generation = observationGeneration
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            let token = workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
+                // Consume each event in order on the main queue. A removed observer
+                // may still deliver after re-enabling, so gate before reading identity.
+                guard MainActor.assumeIsolated({
+                    guard let self else { return false }
+                    return generation == self.observationGeneration && self.acceptsEvents()
+                }) else { return }
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let pid = app?.processIdentifier
+                let identifier = app?.bundleIdentifier
+                MainActor.assumeIsolated {
+                    self?.handleWorkspaceEvent(name, pid: pid, identifier: identifier)
+                }
             }
-            visibility = bar.observe(\.isVisible, options: [.new]) { [weak self] _, change in
-                let visible = change.newValue ?? false
-                Task { @MainActor in self?.visibilityChanged(visible) }
-            }
-            readForeground()
+            observers.append(AnyCancellable { workspace.removeObserver(token) })
         }
+        visibility = bar.observe(\.isVisible, options: [.new]) { [weak self] _, change in
+            let visible = change.newValue ?? false
+            Task { @MainActor in
+                guard let self, generation == self.observationGeneration else { return }
+                self.visibilityChanged(visible)
+            }
+        }
+        readForeground()
+    }
+
+    private func stopObserving() {
+        observationGeneration &+= 1
+        observers.removeAll()
+        visibility?.invalidate()
+        visibility = nil
+        sawVisible = false
+    }
+
+    private func acceptsEvents() -> Bool {
+        guard !stopping, session.enabled, session.automatic else { return false }
+        guard store.touchBarEnabled, store.automaticTouchBar, apiReady else {
+            updateSettingsAndControls()
+            return false
+        }
+        return true
     }
 
     func updateSettingsAndControls() {
@@ -71,10 +105,14 @@ import TouchBarBridge
         let wasEnabled = session.enabled
         let wasAutomatic = session.automatic
         let action = session.configure(enabled: store.touchBarEnabled && apiReady, automatic: store.automaticTouchBar)
+        let wasObserving = wasEnabled && wasAutomatic
+        let eligible = session.enabled && session.automatic
+        if wasObserving && !eligible { stopObserving() }
         perform(action)
         if action != .dismiss && ((wasEnabled && !session.enabled) || (wasAutomatic && !session.automatic)) {
             dismissOwnedBar()
         }
+        if eligible && !wasObserving { startObserving() }
         refreshButton?.isEnabled = !store.refreshing
         refreshButton?.title = store.refreshing ? "…" : ""
         refreshButton?.toolTip = store.text("Refresh")
@@ -82,9 +120,11 @@ import TouchBarBridge
     }
 
     func handleWorkspaceEvent(_ name: Notification.Name, pid: Int32?, identifier: String?) {
-        guard !stopping else { return }
+        guard acceptsEvents() else { return }
         if name == NSWorkspace.sessionDidResignActiveNotification { activate(.inactive) }
         else if name == NSWorkspace.didTerminateApplicationNotification, let pid {
+            // A previous host may finish quitting after its replacement is active.
+            if let current = session.consumedHost, current != pid { return }
             let action = session.terminated(pid)
             perform(action)
             if action != .dismiss && identifier == Self.hostIdentifier { dismissOwnedBar() }
@@ -92,16 +132,19 @@ import TouchBarBridge
             if identifier == Self.hostIdentifier, let pid { activate(.host(pid)) }
             else if pid == ProcessInfo.processInfo.processIdentifier { activate(.utility) }
             else { activate(.other) }
-        } else { readForeground() }
+        } else if name == NSWorkspace.sessionDidBecomeActiveNotification { readForeground() }
+    }
+    private static func currentForeground() -> TouchBarSession.Foreground {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return .inactive }
+        if app.bundleIdentifier == hostIdentifier { return .host(app.processIdentifier) }
+        return app.processIdentifier == ProcessInfo.processInfo.processIdentifier ? .utility : .other
     }
     private func readForeground() {
-        guard let app = NSWorkspace.shared.frontmostApplication else { activate(.inactive); return }
-        if app.bundleIdentifier == Self.hostIdentifier { activate(.host(app.processIdentifier)) }
-        else if app.processIdentifier == ProcessInfo.processInfo.processIdentifier { activate(.utility) }
-        else { activate(.other) }
+        guard workspace != nil, acceptsEvents() else { return }
+        activate(frontmost())
     }
     func activate(_ foreground: TouchBarSession.Foreground) {
-        guard !stopping else { return }
+        guard acceptsEvents() else { return }
         let action = session.activate(foreground)
         perform(action)
         if action == .none, foreground == .utility || foreground == .other || foreground == .inactive {
@@ -109,7 +152,7 @@ import TouchBarBridge
         }
     }
     func visibilityChanged(_ visible: Bool) {
-        guard !stopping else { return }
+        guard acceptsEvents() else { return }
         if visible { sawVisible = true }
         else if sawVisible {
             session.presentationEnded()
@@ -126,7 +169,8 @@ import TouchBarBridge
         case .present:
             guard dismissOwnedBar() else { session.presentationEnded(); return }
             // Recheck at the invocation boundary, not only in a queued event.
-            if observeWorkspace && NSWorkspace.shared.frontmostApplication?.bundleIdentifier != Self.hostIdentifier {
+            guard acceptsEvents(), let pid = session.consumedHost,
+                  workspace == nil || frontmost() == .host(pid) else {
                 session.presentationEnded()
                 return
             }
@@ -150,12 +194,10 @@ import TouchBarBridge
     func shutdown() {
         guard !stopping else { return }
         stopping = true
+        subscriptions.removeAll()
+        stopObserving()
         _ = session.activate(.inactive)
         dismissOwnedBar()
-        subscription?.cancel()
-        visibility?.invalidate()
-        for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
-        observers.removeAll()
     }
     var statusText: String {
         if !apiReady { return store.text("Touch Bar presentation is unavailable on this macOS version.") }

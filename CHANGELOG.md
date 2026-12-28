@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.9 (25)
+
+- Add Traditional Chinese, Indonesian and Vietnamese, bringing the total to 15 languages.
+- Follow your Mac’s preferred language order in System mode. For Chinese, use the selected script first, then the region if no script is specified.
+- Clarify usage restrictions, credit balances and the difference between available resets and scheduled reset times.
+- Make Touch Bar display opt-in and stop observing foreground apps when either Touch Bar switch is off. Keep existing saved choices.
+- Count time since the last completed refresh when you change the interval. If the next check is already due, start it immediately.
+
 ## 1.5.8 (24)
 
 - Check the Codex user ID when available to detect account switches during a refresh.

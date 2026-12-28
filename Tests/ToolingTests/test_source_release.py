@@ -150,9 +150,11 @@ class SourceReleaseTests(unittest.TestCase):
         retired = {"docs/images/settings-light.png", "docs/images/settings-fixed-en.png",
                    "docs/images/usage-dark.png", "docs/images/usage-light.png",
                    "docs/images/settings-fixed-en-1.5.7.png", "docs/images/usage-dark-1.5.7.png",
-                   "docs/images/usage-light-1.5.7.png"}
-        current = {"docs/images/settings-fixed-en-1.5.8.png", "docs/images/usage-dark-1.5.8.png",
+                   "docs/images/usage-light-1.5.7.png",
+                   "docs/images/settings-fixed-en-1.5.8.png", "docs/images/usage-dark-1.5.8.png",
                    "docs/images/usage-light-1.5.8.png"}
+        current = {"docs/images/settings-fixed-en-1.5.9.png", "docs/images/usage-dark-1.5.9.png",
+                   "docs/images/usage-light-1.5.9.png"}
         self.assertEqual(EXPORT.DOCUMENTATION_IMAGES.keys() - EXPORT.PUBLIC_TREE_OMISSIONS, current)
         image = b"\x89PNG\r\n\x1a\nsynthetic image"
         inputs = {workflow: b"name: Synthetic\n", "docs/PUBLICATION.md": b"# Packaging\n",

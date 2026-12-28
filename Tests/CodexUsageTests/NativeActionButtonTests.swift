@@ -68,6 +68,7 @@ import CodexCore
     }
 
     private func assertControlGeometry(_ host: NSView, context: String) throws {
+        XCTAssertLessThanOrEqual(host.bounds.width, 332, "Footer must fit without expanding the panel: \(context)")
         // Public NSView geometry is available even when SwiftUI's XCTest host
         // exposes no accessibility children. Never treat that absence as AX proof.
         func leafFrames(_ view: NSView) -> [NSRect] {

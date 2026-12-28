@@ -96,8 +96,9 @@ import IconSwitching
         let iconService = ApplicationIconControllerTests.Service()
         let icons = ApplicationIconController(service: iconService, onReady: { XCTFail("Presentation must not restart") })
         icons.selected = .lightFrosted
+        store.touchBarEnabled = true
         let presenter = FakeTouchBarPresenter()
-        let touchBar = UsageTouchBarController(store: store, presenter: presenter, observeWorkspace: false)
+        let touchBar = UsageTouchBarController(store: store, presenter: presenter, workspace: nil)
         let loginService = FakeLoginService(); loginService.status = .enabled
         let login = LoginItemController(service: loginService)
         defer { touchBar.shutdown(); store.shutdown() }
@@ -162,6 +163,52 @@ import IconSwitching
         // Returning to the same host must preserve its consumed presentation.
         touchBar.activate(.host(17))
         XCTAssertEqual(presenter.presents, presents)
+    }
+
+    func testIconTogglePreservesChoicesAndLeavesPercentageSizeAdjustable() throws {
+        let (defaults, name) = try defaults()
+        let store = UsageStore(defaults: defaults, schedulingEnabled: false, fetch: {
+            XCTFail("Icon settings must not fetch"); throw CancellationError()
+        })
+        defer { store.shutdown() }
+        let menu = MenuAppearance(defaults: defaults)
+        menu.setIconSize(15)
+        menu.setIconColor(MenuColor(red: 0.1, green: 0.2, blue: 0.8))
+        menu.setSymbol(.gauge)
+        let original = defaults.persistentDomain(forName: name)
+        let view = SettingsView(store: store, appearance: menu, appAppearance: AppAppearancePreferences(defaults: defaults),
+                                login: LoginItemController(service: FakeLoginService()))
+        let window = SettingsWindow.make(title: "Fixture", view: view, available: NSSize(width: 1440, height: 900))
+        defer { window.close() }
+        let host = try XCTUnwrap(window.contentView)
+        func sizes() throws -> [NSStepper] {
+            settle(host)
+            let controls = descendants(host).compactMap { $0 as? NSStepper }
+                .sorted { $0.convert($0.bounds, to: host).minY < $1.convert($1.bounds, to: host).minY }
+            return try XCTUnwrap(controls.count == 2 ? controls : nil, "Expected both native size steppers")
+        }
+        let enabled = try sizes()
+        XCTAssertTrue(enabled.allSatisfy(\.isEnabled))
+        store.showIcon = false
+        let hidden = try sizes()
+        XCTAssertFalse(hidden[0].isEnabled)
+        XCTAssertTrue(hidden[1].isEnabled)
+        let percentage = hidden[1]
+        percentage.doubleValue += percentage.increment
+        XCTAssertTrue(percentage.sendAction(percentage.action, to: percentage.target))
+        XCTAssertEqual(menu.textSize, 13)
+        store.showIcon = true
+        let restored = try sizes()
+        XCTAssertTrue(restored.allSatisfy(\.isEnabled))
+        for key in ["menuIconSize", "menuIconColor", "menuSymbol"] {
+            XCTAssertNotNil(original?[key])
+            XCTAssertEqual(defaults.object(forKey: key) as? NSObject, original?[key] as? NSObject)
+        }
+        let icon = restored[0]
+        icon.doubleValue -= icon.increment
+        XCTAssertTrue(icon.sendAction(icon.action, to: icon.target))
+        XCTAssertEqual(menu.iconSize, 14)
+        XCTAssertFalse(store.refreshing)
     }
 
     func testMenuResetRemainsScopedWhenAppAppearanceAndLanguageArePresent() throws {

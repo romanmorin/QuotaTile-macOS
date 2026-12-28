@@ -8,7 +8,7 @@ import CodexCore
         let gate = FetchGate(); let clock = UsageStoreTests.Clock()
         let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
         let presenter = FakeTouchBarPresenter()
-        let controller = UsageTouchBarController(store: store, presenter: presenter, observeWorkspace: false)
+        let controller = UsageTouchBarController(store: store, presenter: presenter, workspace: nil)
         let suite = "CodexUsage.SettingsRenderTests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -33,7 +33,10 @@ import CodexCore
                                                  available: NSSize(width: 1440, height: 900))
                 window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
                 try capture(window, name: "settings-" + suffix, width: 600)
-                XCTAssertEqual(window.contentView?.bounds.height, 620)
+                let content = try XCTUnwrap(window.contentView)
+                XCTAssertEqual(content.bounds.height, 620)
+                try checkLanguageSection(in: window, content: content, suffix: suffix)
+                XCTAssertEqual(store.language, language)
                 try render(TouchBarContentView(store: store).frame(width: 844, height: 30), name: "touchbar-" + suffix, scheme: scheme, width: 844)
             }
         }
@@ -65,8 +68,24 @@ import CodexCore
         let count = await gate.calls; XCTAssertEqual(count, 1)
     }
 
+    private func checkLanguageSection(in window: NSWindow, content: NSView, suffix: String) throws {
+        func descendants(_ view: NSView) -> [NSView] {
+            view.subviews.flatMap { [$0] + descendants($0) }
+        }
+        let scroll = try XCTUnwrap(descendants(content).compactMap { $0 as? NSScrollView }
+            .first { $0.hasVerticalScroller })
+        let document = try XCTUnwrap(scroll.documentView)
+        XCTAssertLessThanOrEqual(document.bounds.width, scroll.contentSize.width + 1, suffix)
+        let bottom = document.isFlipped ? max(0, document.bounds.height - scroll.contentSize.height) : 0
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: bottom))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try capture(window, name: "settings-language-" + suffix, width: 600)
+        XCTAssertEqual(scroll.contentView.bounds.minY, bottom, accuracy: 1, suffix)
+    }
+
     func testResetCountsRemeasureAndKeepTheCreditBalanceSeparate() async throws {
         let gate = FetchGate(), clock = UsageStoreTests.Clock()
+        clock.date = Date(timeIntervalSince1970: 1_799_991_000)
         let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
         defer { store.shutdown() }
         let panel = UsagePresentationController(store: store, settings: {})
@@ -98,14 +117,26 @@ import CodexCore
         try await publish(nil)
         XCTAssertEqual(panel.dataHeight, missing)
 
-        store.language = .en
         for restricted in [false, true] {
             try await publish(restricted ? 0 : 3, restricted: restricted)
-            for scheme in [ColorScheme.light, .dark] {
-                let view = UsageView(store: store, settings: {})
-                    .environment(\.usageAccessibility, UsageAccessibility(reduceTransparency: true))
-                try render(view, name: "resets-\(restricted ? "restricted" : "normal")-\(scheme)", scheme: scheme, width: 360)
+            let deadline = store.nextRefreshAt
+            let verified = store.lastVerifiedAt
+            let requests = await gate.calls
+            for language in AppLanguage.allCases where language != .system {
+                store.language = language
+                panel.resizeIfNeeded()
+                let state = restricted ? "restricted" : "normal"
+                for scheme in [ColorScheme.light, .dark] {
+                    let view = UsageView(store: store, settings: {})
+                        .environment(\.usageAccessibility, UsageAccessibility(reduceTransparency: true))
+                    try render(view, name: "resets-\(state)-\(language.rawValue)-\(scheme)", scheme: scheme, width: 360)
+                }
+                XCTAssertFalse(panel.scrolling, language.rawValue)
+                XCTAssertEqual(store.nextRefreshAt, deadline)
+                XCTAssertEqual(store.lastVerifiedAt, verified)
             }
+            let after = await gate.calls
+            XCTAssertEqual(after, requests)
         }
     }
 
@@ -129,7 +160,7 @@ import CodexCore
         for language in AppLanguage.allCases.filter({ $0 != .system }) {
             store.language = language
             var heights: [CGFloat] = []
-            for (allowed, cap) in [(true, false), (false, false), (false, true), (true, false)] {
+            for (allowed, cap) in [(true, false), (false, false), (false, true), (true, true), (true, false)] {
                 try await publish(#"{"ordinaryUsageAllowed":\#(allowed),"rateLimits":{\#(window),\#(credits),"spendControlReached":\#(cap)}}"#)
                 heights.append(panel.dataHeight)
                 XCTAssertEqual(panel.preferredContentSize.width, 360)
@@ -141,24 +172,43 @@ import CodexCore
                 if language == .de && allowed && heights.count == 1 {
                     try render(UsageView(store: store, settings: {}), name: "unrestricted-de", scheme: .light, width: 360)
                 }
-                guard cap else { continue }
-                for width: CGFloat in [844, 140, 844] {
-                    strip.frame.size = NSSize(width: width, height: 30)
-                    strip.layoutSubtreeIfNeeded()
-                    let field = try XCTUnwrap(strip.subviews.compactMap { $0 as? NSTextField }.first { !$0.isHidden })
-                    XCTAssertTrue(strip.essentialTextFits, language.rawValue)
-                    let full = "⚠︎ " + store.text("Included usage blocked") + ". " + store.text("Spending limit reached")
-                    XCTAssertEqual(field.stringValue, width == 140 ? store.menuTitle : full)
-                    XCTAssertTrue(field.accessibilityLabel()?.contains(store.text("Spending limit reached")) == true)
-                }
-                try render(UsageView(store: store, settings: {}), name: "restricted-" + language.rawValue, scheme: .light, width: 360)
-                if language == .en {
-                    try render(TouchBarContentView(store: store).frame(width: 844, height: 30), name: "restricted-strip", scheme: .dark, width: 844)
+                let measured = store.localizer.percent(75)
+                let restricted = !allowed || cap
+                XCTAssertTrue(label.contains(store.localizer.format(restricted ? "%@ unused" : "%@ remaining", measured)))
+                guard restricted else { continue }
+                let messages = [allowed ? nil : store.text("Included usage blocked"),
+                                cap ? store.text("Spending limit reached") : nil].compactMap { $0 }
+                let full = "⚠︎ " + messages.joined(separator: ". ")
+                for scheme in [ColorScheme.light, .dark] {
+                    strip.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
+                    for width: CGFloat in [844, 140, 844] {
+                        strip.frame.size = NSSize(width: width, height: 30)
+                        strip.layoutSubtreeIfNeeded()
+                        let field = try XCTUnwrap(strip.subviews.compactMap { $0 as? NSTextField }.first { !$0.isHidden })
+                        XCTAssertTrue(strip.essentialTextFits, language.rawValue)
+                        if width == 140 && messages.count == 1 {
+                            // A short translation may fit in full without the compact fallback.
+                            XCTAssertTrue([full, store.menuTitle].contains(field.stringValue))
+                        } else {
+                            XCTAssertEqual(field.stringValue, width == 140 ? store.menuTitle : full)
+                        }
+                        XCTAssertEqual(field.accessibilityLabel(), full)
+                    }
+                    if !allowed && cap {
+                        let suffix = "\(language.rawValue)-\(scheme)"
+                        let view = UsageView(store: store, settings: {})
+                            .environment(\.usageAccessibility, UsageAccessibility(reduceTransparency: true))
+                        try render(view, name: "restricted-" + suffix, scheme: scheme, width: 360)
+                        try render(TouchBarContentView(store: store).frame(width: 140, height: 30),
+                                   name: "restricted-strip-" + suffix, scheme: scheme, width: 140)
+                    }
                 }
             }
             XCTAssertLessThan(heights[0], heights[1])
             XCTAssertLessThan(heights[1], heights[2])
-            XCTAssertEqual(heights[0], heights[3])
+            XCTAssertGreaterThan(heights[2], heights[3])
+            XCTAssertGreaterThan(heights[3], heights[4])
+            XCTAssertEqual(heights[0], heights[4])
         }
     }
 
@@ -221,7 +271,7 @@ import CodexCore
         host.layoutSubtreeIfNeeded()
         let accessible = accessibleText(host)
         XCTAssertTrue(accessible.contains("Low remaining"), accessible)
-        XCTAssertTrue(accessible.contains("Critical remaining"), accessible)
+        XCTAssertTrue(accessible.contains("Critically low remaining allowance"), accessible)
     }
 
     private func render<V: View>(_ view: V, name: String, scheme: ColorScheme, width: CGFloat) throws {

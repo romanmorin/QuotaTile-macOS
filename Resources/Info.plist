@@ -7,14 +7,15 @@
 <key>CFBundleDisplayName</key><string>QuotaTile</string>
 <key>CFBundleIconFile</key><string>TwinHorizonMidnight</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.5.8</string>
-<key>CFBundleVersion</key><string>24</string>
+<key>CFBundleShortVersionString</key><string>1.5.9</string>
+<key>CFBundleVersion</key><string>25</string>
 <key>CFBundleDevelopmentRegion</key><string>en-US</string>
 <key>CFBundleLocalizations</key><array>
 <string>en-US</string><string>de</string><string>ru</string>
 <string>uk</string><string>es</string><string>it</string>
 <string>fr</string><string>tr</string><string>pt-BR</string>
 <string>zh-Hans</string><string>ja</string><string>ko</string>
+<string>zh-Hant</string><string>id</string><string>vi</string>
 </array>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>

@@ -5,6 +5,82 @@ import SwiftUI
 @testable import CodexUsage
 
 @MainActor final class AboutViewTests: XCTestCase {
+    // Exercise the real SwiftUI action without relying on AppKit button titles or the general pasteboard.
+    private final class Driver {
+        var press: (() -> Void)?
+        var width: CGFloat = 0
+    }
+    private struct TestStyle: PrimitiveButtonStyle {
+        let driver: Driver
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.fixedSize()
+                .onAppear { driver.press = { configuration.trigger() } }
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.onChange(of: proxy.size.width, initial: true) { _, width in
+                            driver.width = width
+                        }
+                    }
+                }
+        }
+    }
+
+    func testDiagnosticsCopyConfirmationRepeatsClearsOnFailureAndDoesNotSurviveClosing() async throws {
+        let gate = FetchGate(), store = try isolatedUsageStore(gate, testCase: self)
+        defer { store.shutdown() }
+        store.language = .en
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let driver = Driver()
+        let deadline = store.nextRefreshAt
+        var failCopy = false
+        let view = DiagnosticsCopyButton(store: store) {
+            !failCopy && store.copySupportDiagnostics(to: board)
+        }.buttonStyle(TestStyle(driver: driver))
+        let window = SettingsWindow.make(title: "Fixture", view: view, available: NSSize(width: 1440, height: 900))
+        let host = try XCTUnwrap(window.contentView)
+        window.orderFront(nil)
+        defer { driver.press = nil; window.close() }
+        func press() async throws {
+            try XCTUnwrap(driver.press)()
+            try await Task.sleep(for: .milliseconds(90))
+        }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(90))
+        let idle = driver.width
+        try await press()
+        let copied = driver.width
+        XCTAssertGreaterThan(copied, 0)
+        XCTAssertLessThan(copied, idle)
+        XCTAssertEqual(board.string(forType: .string), store.supportDiagnostics)
+        try await Task.sleep(for: .seconds(1))
+        try await press()
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(driver.width, copied, "The first timeout must not clear a newer confirmation")
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(driver.width, idle)
+        try await press()
+        failCopy = true
+        try await press()
+        XCTAssertEqual(driver.width, idle)
+        failCopy = false
+        try await press()
+        XCTAssertEqual(driver.width, copied)
+        let unrelated = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        unrelated.isReleasedWhenClosed = false
+        unrelated.close()
+        try await Task.sleep(for: .milliseconds(90))
+        XCTAssertEqual(driver.width, copied)
+        window.close()
+        try await Task.sleep(for: .milliseconds(100))
+        window.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(driver.width, idle)
+        let calls = await gate.calls
+        XCTAssertEqual(calls, 0)
+        XCTAssertEqual(store.nextRefreshAt, deadline)
+    }
+
     func testSupportCopyOmitsAccountContentsAndPathsWithoutFetchingOrRescheduling() async throws {
         let gate = FetchGate(), clock = UsageStoreTests.Clock()
         let store = try isolatedUsageStore(gate, testCase: self, clock: clock)
@@ -26,7 +102,7 @@ import SwiftUI
             XCTAssertTrue(text.hasPrefix(AppInfo.display + "\n"))
             for excluded in ["private-plan", "private-balance", "private-person", "/Users/", "chatgpt",
                              "Plan:", "Account kind:", "Buckets:", "Window metadata:", "Executable:",
-                             "Reset-credit", "Protocol:", "secret-version-value"] {
+                             "Reset-credit", "Usage limit reset summary", "Protocol:", "secret-version-value"] {
                 XCTAssertFalse(text.contains(excluded), excluded)
             }
             XCTAssertTrue(text.contains("Automatic refresh: interval=5m"))
