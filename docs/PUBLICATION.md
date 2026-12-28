@@ -4,9 +4,9 @@ QuotaTile has a four-icon source build and a fixed-icon Apple silicon download.
 Both package modes use the same Codex client and language resources when built
 from the same source. The fixed package
 uses Midnight, targets macOS 14.0 or later and has its own preferences and login
-registration. The [1.5.8 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8) has the current public
-ZIP and matching checksum. The [1.5.9 preview instructions](../README.md#download-and-first-opening)
-describe the next fixed-icon ZIP and its checksum.
+registration. See the [1.5.9 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.9)
+for the ZIP and checksum, and the [download and first-opening instructions](../README.md#download-and-first-opening)
+for verification and opening steps.
 
 ## Local packages
 

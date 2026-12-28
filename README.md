@@ -6,11 +6,11 @@
 
 <p align="center">Apple silicon · macOS 14 or later · <a href="#codex-installation">Signed-in Codex installation</a></p>
 
-<p align="center"><strong><a href="https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8">Download 1.5.8</a></strong> · <a href="#download-and-first-opening">1.5.9 preview</a> · <a href="#privacy-and-permissions">Privacy</a> · <a href="https://quotatile.statichost.page/">Legal Notice / Impressum</a> · <a href="#build-from-source">Build from source</a></p>
+<p align="center"><strong><a href="https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.9">Download 1.5.9</a></strong> · <a href="#download-and-first-opening">Verify and open</a> · <a href="#privacy-and-permissions">Privacy</a> · <a href="https://quotatile.statichost.page/">Legal Notice / Impressum</a> · <a href="#build-from-source">Build from source</a></p>
 
 <p align="center"><a href="docs/images/usage-light-1.5.9.png"><img src="docs/images/usage-light-1.5.9.png" width="580" alt="QuotaTile in Light appearance. The menu bar shows 74% and 43% remaining. The popover lists scheduled resets, a credit balance and two available usage limit resets."></a></p>
 
-<p align="center"><em>1.5.9 Light preview. Native menu item and popover arranged with sample data.</em></p>
+<p align="center"><em>Light appearance. Native menu item and popover arranged with sample data.</em></p>
 
 ## At a glance
 
@@ -25,15 +25,11 @@ QuotaTile is an independent macOS app with no affiliation with or endorsement fr
 
 ## Download and first opening
 
-**Current download** · [QuotaTile 1.5.8 (24)](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8). Its release notes list the matching files and checksum.
-
-**Local preview** · QuotaTile **1.5.9 (25)** is pending publication. The instructions below are for its tested ZIP. The [1.5.9 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.9) is planned.
-
-The download uses the fixed Midnight icon and has no icon picker. It requires an Apple silicon Mac running macOS 14 or later and a supported, signed-in [Codex installation](#codex-installation). The ZIP contains an **ad hoc signed, unnotarized** app.
+QuotaTile **1.5.9 (25)** uses the fixed Midnight icon and has no icon picker. It requires an Apple silicon Mac running macOS 14 or later and a supported, signed-in [Codex installation](#codex-installation). The ZIP contains an **ad hoc signed, unnotarized** app.
 
 **QuotaTile checks usage as soon as it opens.** If it finds Codex, it starts the local Codex process, which uses your existing sign-in to contact OpenAI. [Privacy and permissions](#privacy-and-permissions)
 
-1. Once 1.5.9 is published, save both files under **Assets** on the [1.5.9 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.9) in the same folder.
+1. Save both files from **Assets** on the [1.5.9 release page](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.9) to the same folder.
    - `QuotaTile-1.5.9-25-arm64-unnotarized.zip`
    - `QuotaTile-1.5.9-25-arm64-unnotarized.zip.sha256`
 2. In Terminal, change to that folder (for example, `cd ~/Downloads`). Run this command to verify the ZIP.
@@ -97,7 +93,7 @@ QuotaTile keeps preferences on your Mac and usage readings in memory. During ref
 
 QuotaTile requests no Accessibility, Input Monitoring, Screen Recording or Full Disk Access. **Launch at Login** is optional. QuotaTile does not record app history, screen content or input. [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
-- In the **1.5.8 download**, both Touch Bar switches default to on. QuotaTile checks foreground app identity and listens for app and session changes even with presentation off.
+- In [1.5.8](https://github.com/romanmorin/QuotaTile-macOS/releases/tag/v1.5.8), both Touch Bar switches default to on. QuotaTile checks foreground app identity and listens for app and session changes even with presentation off.
 - In **1.5.9**, Touch Bar usage display defaults to off, and both saved choices still apply. If you relied on the earlier default, enable **Touch Bar usage display** in Settings. QuotaTile observes app and session changes and checks the foreground app only while both switches are on and the presentation API is available.
 
 ## Support
@@ -112,7 +108,7 @@ If you enabled **Launch at Login**, turn it off in that copy’s Settings. Click
 
 ## Compatibility and test scope
 
-On one Apple silicon Mac running macOS 27.3, the **1.5.9** ZIP and checksum from GitHub matched the tested originals. Gatekeeper blocked the first opening of the quarantined app. The same copy ran after the tester approved it. Its menu popover showed a current reading and recent **Usage** and **Verified** times when the tester checked without requesting a refresh. A normal macOS Quit closed the test copy. The installed app, its preferences and its login item stayed in place.
+On one Apple silicon Mac running macOS 27.3, the **1.5.9** ZIP and checksum from GitHub matched the tested originals. Gatekeeper blocked the first opening of the quarantined app. The same copy ran after the tester approved it. Its menu popover showed a current reading and recent **Usage** and **Verified** times when the tester checked without requesting a refresh. The check did not establish whether the reading came from startup or a periodic refresh. A normal macOS Quit request directed to the test copy closed it. The installed app, its preferences and its login item stayed in place.
 
 A separate local run showed scheduled resets and an available reset count. Tests with sample data covered credits, restrictions, Light and Dark appearance, and localized layouts. This Mac had approved an earlier version of the app. A first opening without prior approvals, installation, upgrades, next-login startup, other Macs and physical Touch Bar use remain untested. [Test details](docs/PUBLICATION.md#what-was-checked-for-159-25)
 
