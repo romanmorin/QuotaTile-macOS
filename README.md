@@ -112,11 +112,9 @@ If you enabled **Launch at Login**, turn it off in that copy’s Settings. Click
 
 ## Compatibility and test scope
 
-The local **1.5.9** ZIP ran on one Apple silicon Mac running macOS 27.3. The usage window showed a fresh reading, current **Usage** and **Verified** times, scheduled resets and an available reset count without a manual refresh. Settings showed **System** plus all 15 languages. The test copy quit normally and the installed copy’s startup registration stayed in place.
+On one Apple silicon Mac running macOS 27.3, the **1.5.9** ZIP and checksum from GitHub matched the tested originals. Gatekeeper blocked the first opening of the quarantined app. The same copy ran after the tester approved it. Its menu popover showed a current reading and recent **Usage** and **Verified** times when the tester checked without requesting a refresh. A normal macOS Quit closed the test copy. The installed app, its preferences and its login item stayed in place.
 
-Tests with sample data covered credits, restrictions, Light and Dark appearance, and localized layouts. Downloaded first opening, installation in Applications, upgrades, startup at the next login, other Macs and physical Touch Bar use remain unverified for 1.5.9.
-
-The earlier **1.5.8** download from GitHub passed its checksum. It ran after the user approved it on a Mac that had already approved an earlier version. [Release verification details](docs/PUBLICATION.md#release-verification)
+A separate local run showed scheduled resets and an available reset count. Tests with sample data covered credits, restrictions, Light and Dark appearance, and localized layouts. This Mac had approved an earlier version of the app. A first opening without prior approvals, installation, upgrades, next-login startup, other Macs and physical Touch Bar use remain untested. [Test details](docs/PUBLICATION.md#what-was-checked-for-159-25)
 
 ## Touch Bar and other limits
 

@@ -163,18 +163,31 @@ settings in place.
 
 ### What was checked for 1.5.9 (25)
 
-The local fixed Midnight ZIP matched the built app by content and file mode.
-On one Apple silicon Mac running macOS 27.3, the extracted app showed fresh
-usage and current measurement and account check times without a manual refresh.
-The usage window showed scheduled resets and an available reset count. Settings
-offered System and 15 languages. About showed 1.5.9 (25). A normal macOS Quit
-closed the test process and the existing login registration stayed in place.
+Testing used one Apple silicon Mac running macOS 27.3.
 
-Synthetic tests covered credit and restriction states, both appearances, and
-localized layouts. The screenshots use native views with sample data and
-simulated services. Downloaded first opening, installation in Applications,
-upgrades, startup at the next login, other Macs and physical Touch Bar use
-remain untested for 1.5.9.
+- **Local ZIP.** The extracted app matched the build. Its usage window
+  showed fresh usage, measurement and account check times, scheduled resets
+  and an available reset count without a manual refresh. Settings offered
+  System plus 15 languages, and About showed 1.5.9 (25).
+- **GitHub download and opening.** The ZIP and checksum matched the tested
+  originals byte for byte. The extracted app retained quarantine and
+  passed signature and bundle checks. Gatekeeper blocked the first opening.
+  The tester then approved the same copy, which ran under App Translocation.
+  The exact warning text was unavailable.
+- **Usage and Quit.** The tester manually confirmed a current reading
+  and recent **Usage** and **Verified** times in the menu popover without
+  requesting a refresh. The check did not establish whether the reading
+  came from startup or a periodic refresh. A normal macOS Quit request
+  directed to the test process closed it. The installed app, its preferences
+  and its login item stayed in place.
+- **Sample data.** Synthetic tests covered credit and restriction states,
+  both appearances and localized layouts. The screenshots use native views
+  with sample data and simulated services.
+
+An earlier version with the same app identifier had already been approved
+on this Mac. A first opening without prior approvals, installation in
+Applications, upgrades, next-login startup, other Macs and physical
+Touch Bar use remain untested for 1.5.9.
 
 ### What was checked for 1.5.8 (24)
 
